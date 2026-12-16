@@ -63,7 +63,7 @@ export function panel(child: ChildProcess) {
     }
   }
   async function request(
-    method: keyof ActionInputs | 'Agent.voice',
+    method: keyof ActionInputs | 'Agent.voice' | 'Device.status',
     params: object = {},
     ms?: number,
   ) {

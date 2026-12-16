@@ -294,13 +294,16 @@ export class Device {
   async frame() {
     return Buffer.from(await this.cmd('/screenshot'), 'base64')
   }
+  installedApps() {
+    return this.mobile('listApps', {
+      applicationType: 'Any',
+      returnAttributes: ['CFBundleIdentifier', 'CFBundleName', 'CFBundleDisplayName'],
+    })
+  }
   async resolve(name: string) {
     const key = norm(name)
     if (!this.apps.has(key)) {
-      const apps = await this.mobile('listApps', {
-        applicationType: 'Any',
-        returnAttributes: ['CFBundleIdentifier', 'CFBundleName', 'CFBundleDisplayName'],
-      })
+      const apps = await this.installedApps()
       for (const [id, a] of Object.entries(apps)) {
         for (const title of [a.CFBundleDisplayName, a.CFBundleName, id].filter(Boolean)) {
           const k = norm(title)

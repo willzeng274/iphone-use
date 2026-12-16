@@ -1,3 +1,4 @@
+import { touchActions } from './touch.ts'
 import type {
   Action,
   ActionResult,
@@ -15,6 +16,7 @@ import type {
   TextAction,
 } from './types.ts'
 import type { Device } from './device.ts'
+import { bindDirect, directRef } from './direct.ts'
 import { verifyAction } from './verification.ts'
 import { displayState, matchesReadout } from './display.ts'
 import { dispatchKeys, withShortAnimationWait } from './batch.ts'
@@ -126,7 +128,7 @@ async function tapSequence(
   }: TargetContext,
 ) {
   check(
-    !rawRPC &&
+    (!rawRPC || action.refs.every((ref) => directRef.test(ref))) &&
       !confirmation &&
       bindings &&
       !nodes.some((node) =>
@@ -154,6 +156,10 @@ async function tapSequence(
     check(
       local.length === 1 && local[0].type === 'Key' && !accountTarget(local),
       'Keypad changed. Check the phone.',
+    )
+    check(
+      !rawRPC || !reviewRPC({ a: { kind: 'tap', label: bound.node.label }, nodes, app, point }),
+      'Use an individual tap for a key needing review.',
     )
     return point
   })
@@ -263,6 +269,8 @@ async function prepareTyping(
     'Choose a regular text or search field.',
   )
   if (note) check(type === 'XCUIElementTypeTextView', 'Tap the note body first.')
+  if (action.text.includes('\n'))
+    check(type === 'XCUIElementTypeTextView', 'Multiline input requires an editor.')
   const fieldLabel = rawRPC ? await device.cmd(field + '/attribute/label') : ''
   review ||=
     rawRPC &&
@@ -336,7 +344,12 @@ async function prepareDrag(
           }),
       }
     }
-    move = iconMove(before, device.size, { ...action, from: bound?.node.label ?? action.from })
+    const destination = bindings?.get(action.to)
+    if (destination) resolve(action.to)
+    move = iconMove(before, device.size, {
+      from: bound?.node.label ?? action.from,
+      to: destination?.node.label ?? action.to,
+    })
   } else if ('from' in action) {
     const from = resolve(action.from)
     move = { from, to: resolve(action.to, from) }
@@ -393,7 +406,9 @@ function prepareTap(
   check(dismiss || !accountTarget(actual), 'Account actions are disabled.')
   const hit = {
     kind: 'tap' as const,
-    label: action.label?.startsWith('@') ? undefined : action.label,
+    label: action.label?.startsWith('@')
+      ? context.bindings?.get(action.label)?.node.label
+      : action.label,
   }
   review ||= rawRPC && reviewRPC({ a: hit, nodes, app, point })
   const execute = () =>
@@ -446,6 +461,36 @@ function prepareAction(
   if (action.kind !== 'tap') check(!accountScreen, accountMessage)
 
   switch (action.kind) {
+    case 'touch': {
+      const actions = touchActions(action, device.size)
+      let needsReview = review
+      for (const path of action.paths) {
+        for (const [i, point] of path.entries()) {
+          const local = hits(nodes, point)
+          check(!accountTarget(local), 'Account actions are disabled.')
+          if (
+            i === 0 ||
+            i === path.length - 1 ||
+            local.some((n) => ['Button', 'Link', 'Switch', 'Slider'].includes(n.type))
+          ) {
+            needsReview ||= reviewRPC({ a: { kind: 'tap' }, nodes, app, point })
+          }
+          if (i) {
+            const prior = path[i - 1]
+            needsReview ||= reviewRPC({
+              a: { kind: 'drag', fromX: prior.x, fromY: prior.y, toX: point.x, toY: point.y },
+              nodes,
+              app,
+            })
+          }
+        }
+      }
+      return {
+        review: needsReview,
+        point: action.paths[0][0],
+        execute: () => device.cmd('/actions', { actions }),
+      }
+    }
     case 'gesture':
       if (action.name === 'spotlight') check(app === spring, 'Open Home before Spotlight.')
       return {
@@ -486,7 +531,7 @@ export async function perform(
     observed,
   }: PerformOptions,
 ): Promise<ActionResult> {
-  validate(action)
+  validate(action, rawRPC)
   const guard = () => signal.throwIfAborted()
   guard()
   if (snapshot) {
@@ -520,6 +565,22 @@ export async function perform(
     (canSkipInspection
       ? { app: '', nodes: [], fingerprint: '' }
       : await observe(device, action.kind === 'close' || compareGeometry, preferGrid))
+  if (rawRPC) {
+    const targets =
+      'refs' in action
+        ? action.refs
+        : 'from' in action
+          ? [action.from, action.to]
+          : 'label' in action && action.label
+            ? [action.label]
+            : []
+    const refs = targets.filter((t) => directRef.test(t))
+    if (refs.length) {
+      bindings = bindDirect(device, before, refs)
+      check(before.app === (await device.active()), 'App changed. Observe again before acting.')
+      guard()
+    }
+  }
   if (action.kind === 'moveIcon' && before.app !== spring) {
     guard()
     await device.mobile('pressButton', { name: 'home' })

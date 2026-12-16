@@ -1,4 +1,5 @@
 import type {
+  Touch,
   Direction,
   Drag,
   Gesture,
@@ -23,6 +24,7 @@ export type KeySequence = { kind: 'tapSequence'; refs: string[]; expected?: stri
 export type TextAction = { kind: 'type' | 'writeNote'; text: string }
 export type AppAction = { kind: 'launch' | 'close'; app: string }
 export type Action =
+  | Touch
   | TapAction
   | WaitAction
   | DragAction
@@ -53,6 +55,7 @@ export interface TreeNode {
   value?: unknown
   isEnabled?: unknown
   isFocused?: unknown
+  isSelected?: unknown
   isVisible?: unknown
   children?: TreeNode[]
 }

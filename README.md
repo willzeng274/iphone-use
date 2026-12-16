@@ -33,18 +33,23 @@ Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriver
 
 ## Agent usage
 
-Run `npm run codex` after installing or upgrading from JavaScript. Open **iphone-use**, start a new Codex chat and ask “On my iPhone, open Clock and show the stopwatch.”
+Run `npm run codex` once, open **iphone-use** and start a new Codex chat. Try “On my iPhone, open Clock and show the stopwatch.”
 
-Other agents can use the [MCP server](skills/iphone-use/scripts/mcp.ts) or the [TypeScript client](examples/client.ts).
+Codex controls the phone directly through [MCP](skills/iphone-use/SKILL.md). Use `iphone_observe` for controls, `iphone_tap` with a returned ref, or `iphone_batch` for ordered steps. Check the result before continuing. Safari DOM reads require **Settings → Apps → Safari → Advanced → Web Inspector**.
+
+Other agents can use the [typed client](examples/client.ts).
 
 ```ts
 import { call } from './examples/client.ts'
 
-const { verified } = await call('Agent.run', { text: 'Open Clock and show the stopwatch' })
+const result = await call('Input.batch', {
+  steps: [{ kind: 'launch', app: 'Clock' }, { kind: 'waitTap', label: 'Stopwatch' }],
+  after: true,
+})
 ```
 
 ## Mac controls
 
 Click the mic to talk, press **⌘L** to type, or click and drag the preview. Drag an edge to resize. **⌘0** resets the size.
 
-Voice clips, commands, selected controls and requested screenshots go to Codex. The live preview stays local.
+Voice and typed instructions use Sol. MCP gives the connected agent requested screen data directly. The preview stays local. Right-click the mic to disable screenshots. Sensitive actions can pause for review on the Mac.

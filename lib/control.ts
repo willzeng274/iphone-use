@@ -1,6 +1,7 @@
 import type {
   Action,
   ActionInputs,
+  DirectStep,
   CommandResult,
   PhoneAPI,
   AppAction,
@@ -18,9 +19,15 @@ import { Command } from './command.ts'
 import { PhoneREPL } from './repl.ts'
 import { validate } from './intent.ts'
 import { unlocked, observe } from './observation.ts'
+import { runBatch, listApps, screenPage } from './direct.ts'
+import { captureForLook } from './vision.ts'
 import { Drafts } from './speech.ts'
 
 export interface CommandParams extends Inspection {
+  steps?: DirectStep[]
+  after?: boolean
+  query?: string
+  values?: boolean
   ticket?: number
   text?: string
   wav?: Buffer
@@ -57,6 +64,8 @@ function isDirectMethod(method: string): method is DirectMethod {
 }
 
 const inspections = new Set([
+  'Accessibility.observe',
+  'App.list',
   'Screen.capture',
   'Accessibility.snapshot',
   'Safari.contexts',
@@ -66,6 +75,7 @@ const inspections = new Set([
 // One controller owns the device queue, session memory and microphone drafts.
 // Each command has its own results, cancellation signal and screen cache.
 export class Control {
+  imagesEnabled = false
   readonly device: Device
   readonly memory: Session
   readonly repl: PhoneREPL
@@ -224,8 +234,21 @@ export class Control {
       await this.ready()
       signal.throwIfAborted()
       switch (method) {
-        case 'Screen.capture':
-          return { data: (await device.frame()).toString('base64'), size: device.size }
+        case 'Screen.capture': {
+          check(this.imagesEnabled, 'Screen images are disabled in the Mac app.')
+          const capture = await captureForLook(device, signal)
+          check(this.imagesEnabled, 'Screen images disabled. No image shared.')
+          const [header, data] = capture.image.split(',')
+          return { data, mimeType: header.slice(5, -7), size: capture.viewport }
+        }
+        case 'Accessibility.observe': {
+          const screen = await observe(device)
+          signal.throwIfAborted()
+          check(screen.app === (await device.active()), 'Foreground changed. Observe again.')
+          return screenPage(device, screen, params)
+        }
+        case 'App.list':
+          return listApps(device, params)
         case 'Accessibility.snapshot':
           return pageSnapshot(await observe(device), device.size, params)
         case 'Safari.contexts':
@@ -278,6 +301,7 @@ export class Control {
         return { cleared: true }
       }
       if (inspections.has(method)) return await this.inspect(method, params, signal)
+      if (method === 'Input.batch') return await runBatch(command, params)
       if (agent) return await command.runAgent(method, params, cached)
 
       check(isDirectMethod(method), 'Unknown method.')

@@ -15,6 +15,7 @@ export interface ScreenNode {
   rect?: Rect
   enabled?: boolean
   focused?: boolean
+  selected?: boolean
   tab?: boolean
 }
 export type Direction = 'up' | 'down' | 'left' | 'right'
@@ -116,12 +117,67 @@ export interface ActionInputs {
   'Accessibility.waitGone': Wait
   'Agent.run': { text: string }
 }
+export interface Touch {
+  kind: 'touch'
+  paths: Point[][]
+  holdMs?: number
+  durationMs?: number
+}
+export type DirectStep =
+  | Touch
+  | ({ kind: 'tap' | 'doubleTap' | 'longPress' } & TapTarget)
+  | ({ kind: 'drag' | 'holdDrag' } & Drag)
+  | ({ kind: 'move' | 'moveIcon' } & Move)
+  | ({ kind: 'waitFor' | 'waitGone' | 'waitTap' } & Wait)
+  | { kind: 'launch' | 'close'; app: string }
+  | { kind: 'home' | 'switcher' }
+  | { kind: 'gesture'; name: Gesture }
+  | { kind: 'scroll'; direction: Direction }
+  | { kind: 'type'; text: string }
+  | { kind: 'find'; label: string }
+  | { kind: 'tapSequence'; refs: string[]; expected?: string[] }
+export interface ObserveOptions extends Inspection {
+  query?: string
+  values?: boolean
+}
+export interface Observation {
+  app: string
+  size: Size
+  total: number
+  nextOffset: number | null
+  nodes: Array<{
+    type: string
+    ref?: string
+    label?: string
+    value?: string
+    disabled?: boolean
+    focused?: boolean
+    selected?: boolean
+    bounds?: [number, number, number, number]
+  }>
+  emptySlots?: Array<Point & { slot: string }>
+}
+export interface BatchResult {
+  verified: boolean
+  results: Array<
+    Pick<ActionResult, 'verified' | 'app' | 'detail' | 'answer'> & { kind: DirectStep['kind'] }
+  >
+  failedStep?: number
+  error?: string
+  screen?: Observation
+}
 type Request<Params, Result> = { params: Params; result: Result }
 export type PhoneAPI = { [K in keyof ActionInputs]: Request<ActionInputs[K], CommandResult> } & {
   'Device.status': Request<undefined, DeviceStatus & { planner: PlannerStatus }>
   'Control.stop': Request<undefined, { stopped: boolean }>
   'Accessibility.snapshot': Request<Inspection | undefined, Snapshot>
-  'Screen.capture': Request<undefined, { data: string; size: Size }>
+  'Accessibility.observe': Request<ObserveOptions | undefined, Observation>
+  'App.list': Request<
+    { query?: string; limit?: number; offset?: number } | undefined,
+    { apps: Array<{ name: string; bundleId: string }>; total: number; nextOffset: number | null }
+  >
+  'Input.batch': Request<{ steps: DirectStep[]; after?: boolean }, BatchResult>
+  'Screen.capture': Request<undefined, { data: string; size: Size; mimeType: string }>
   'Safari.contexts': Request<{ origin?: string } | undefined, { contexts: string[] }>
   'Safari.snapshot': Request<
     { id: string; origin?: string } | { origin: string; id?: string },

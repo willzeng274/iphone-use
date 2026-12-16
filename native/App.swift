@@ -38,7 +38,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFieldD
         watchPreview()
         render()
         panel.orderFrontRegardless()
-        do { try bridge.start() } catch {
+        do {
+            try bridge.start()
+            bridge.send("Control.images", ["allow": shareWhenNeeded])
+        } catch {
             offline = "Node 24 is unavailable. Check your installation."
             render()
         }
@@ -183,6 +186,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFieldD
         let wasOn = shareWhenNeeded
         UserDefaults.standard.set(wasOn, forKey: "disableScreenImages")
         sender.state = shareWhenNeeded ? .on : .off
+        bridge.send("Control.images", ["allow": shareWhenNeeded])
         if wasOn && (busy || pending != 0) { stop() }
         imageAnswer.isHidden = true
     }

@@ -27,6 +27,7 @@ export function flatten(tree: TreeNode, all = false) {
           tab,
           enabled: flag(node.isEnabled),
           focused: flag(node.isFocused),
+          ...(flag(node.isSelected) ? { selected: true } : {}),
         })
       }
     }

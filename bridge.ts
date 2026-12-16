@@ -70,7 +70,15 @@ const server = createServer(async (request, response) => {
       'Bad method or id.',
     )
     id = body.id
-    const result = await control.run(body.method, body.params)
+    // A disconnected request can stop only the command it started.
+    const previous = control.abort
+    const work = control.run(body.method, body.params)
+    const owner = control.abort
+    if (owner && owner !== previous)
+      response.once('close', () => {
+        if (!response.writableEnded && control.abort === owner) control.stop()
+      })
+    const result = await work
     if (body.method === 'Device.status') {
       const planner = { model, requestedTier: serviceTier, ...timing, lastRun: control.lastRun }
       return reply({ id, result: { ...result, planner, preview: preview.status() } })
@@ -140,6 +148,10 @@ input.on('line', async (line) => {
   try {
     request = JSON.parse(line) as PanelRequest
     const { method, params = {}, id } = request
+    if (method === 'Control.images') {
+      control.imagesEnabled = params.allow === true
+      return
+    }
     if (method === 'Voice.discard') {
       control.discardPrefetch()
       control.drafts.discard()

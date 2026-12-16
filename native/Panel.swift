@@ -85,7 +85,7 @@ extension App {
         sharing.state = shareWhenNeeded ? .on : .off
         sharing.target = self
         sharing.toolTip =
-            "For voice or typed requests, Codex can receive a full iPhone screenshot, including notifications."
+            "Allow on-demand screenshots for voice, typed requests and connected MCP clients. Images may include notifications."
         menu.insertItem(sharing, at: 1)
         mic.menu = menu
         root.addSubview(mic)

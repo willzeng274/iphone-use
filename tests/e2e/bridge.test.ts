@@ -199,3 +199,57 @@ test('local accessibility can return a filtered page without changing the defaul
   assert.equal(page.nextOffset, 4)
   assert.ok(page.nodes.every((n) => n.type === 'Key'))
 })
+
+test('direct keypad uses real observed refs in order without a model or audio request', async (t) => {
+  const b = await fixture(t)
+  const screen = (await b.rpc('Accessibility.observe', {}, { types: ['Key'] })).result
+  assert.ok(screen)
+  const refs = ['Clear', 'Clear', '2', '9', 'Multiply', '1', 'Point', '1', '5', 'Equals'].map(
+    (label) => screen.nodes.find((n) => n.label === label)?.ref,
+  )
+  const r = await b.rpc(
+    'Input.batch',
+    {},
+    { steps: [{ kind: 'tapSequence', refs, expected: ['29×1.15', '33.35'] }], after: true },
+  )
+  assert.equal(r.result?.verified, true, JSON.stringify(r.error ?? r.result?.error))
+  assert.equal(r.result.results[0].answer, '33.35')
+  assert.ok(r.result.screen?.nodes.some((n) => n.label === '33.35'))
+  assert.equal(b.dispatches().length, 1)
+  assert.ok(!b.events.some((e) => e.plan || e.transcribe || e.sharedImage))
+})
+test('direct batch validates every step before dispatch, stops at a stale reference and returns progress', async (t) => {
+  const b = await fixture(t)
+  const first = { kind: 'tap', label: 'Continue' }
+  for (const invalid of [
+    { kind: 'confirm' },
+    { kind: 'inspect' },
+    { kind: 'waitFor', label: 'Test', timeoutMs: 0 },
+    { kind: 'type', text: 'bad\0' },
+  ]) {
+    assert.equal((await b.rpc('Input.batch', {}, { steps: [first, invalid] })).code, 400)
+  }
+  assert.equal(b.dispatches().length, 0)
+  const r = await b.rpc(
+    'Input.batch',
+    {},
+    { steps: [first, { kind: 'tap', label: '@m1234567890123456' }, first] },
+  )
+  assert.equal(r.result?.failedStep, 2)
+  assert.equal(r.result?.verified, false)
+  assert.equal(r.result?.results.length, 1)
+  assert.match(r.result?.error ?? '', /Stale reference/)
+  assert.equal(b.dispatches().length, 1)
+  assert.ok(!b.events.some((e) => e.plan))
+})
+test('only the native image toggle can enable screenshot requests', async (t) => {
+  const b = await fixture(t, 'vision')
+  assert.equal((await b.rpc('Screen.capture')).code, 400)
+  assert.equal((await b.rpc('Control.images', {}, { allow: true })).code, 400)
+  b.send('Control.images', { allow: true })
+  await b.request('Device.status')
+  const r = await b.rpc('Screen.capture')
+  assert.equal(r.result?.mimeType, 'image/jpeg')
+  assert.equal(r.result?.data, '/9j/2Q==')
+  assert.ok(!b.events.some((e) => e.plan || e.sharedImage))
+})

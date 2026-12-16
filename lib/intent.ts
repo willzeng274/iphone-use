@@ -1,3 +1,4 @@
+import { validateTouch } from './touch.ts'
 import type {
   Step,
   Action,
@@ -20,18 +21,25 @@ const directions = ['up', 'down', 'left', 'right']
 export function opposite(dir: Direction): Direction {
   return ({ up: 'down', down: 'up', left: 'right', right: 'left' } as const)[dir]
 }
-export function validate(input: unknown): Action {
+export function validate(input: unknown, direct = false): Action {
   check(input && typeof input === 'object' && !Array.isArray(input), 'Expected an action object.')
   const action = input as Record<string, unknown>
   check(typeof action.kind === 'string', 'Unknown action.')
 
+  if (action.kind === 'touch') {
+    check(direct, 'Touch paths are direct-only.')
+    validateTouch(action)
+    return input as Action
+  }
   if (action.kind === 'tapSequence') {
     check(
       Object.keys(action).every((field) => ['kind', 'refs', 'expected'].includes(field)) &&
         Array.isArray(action.refs) &&
         action.refs.length >= 2 &&
         action.refs.length <= 12 &&
-        action.refs.every((ref) => typeof ref === 'string' && /^@c\d+_\d+$/.test(ref)),
+        action.refs.every(
+          (ref) => typeof ref === 'string' && /^@(?:c\d+_\d+|m[a-f0-9]{16})$/.test(ref),
+        ),
       'Use 2–12 observed key references.',
     )
     if (action.expected !== undefined)
@@ -105,7 +113,9 @@ export function validate(input: unknown): Action {
           value.trim() &&
           value.length <= 300 &&
           !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(
-            action.kind === 'writeNote' ? value.replace(/\n/g, '') : value,
+            action.kind === 'writeNote' || (direct && action.kind === 'type')
+              ? value.replace(/\n/g, '')
+              : value,
           ),
         'Use short text without control characters.',
       )
@@ -128,6 +138,8 @@ export function validate(input: unknown): Action {
 }
 export function describe(action: Action) {
   switch (action.kind) {
+    case 'touch':
+      return 'Touch with ' + action.paths.length + ' finger(s)'
     case 'close':
       return action.app === '@current' ? 'Close current app' : 'Close ' + action.app
     case 'longPress':

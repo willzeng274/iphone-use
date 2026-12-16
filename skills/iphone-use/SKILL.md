@@ -5,9 +5,15 @@ description: Operate the user's USB-connected iPhone from a Mac through iphone-u
 
 # iphone-use
 
-If iphone-use MCP is available, check `iphone_status`, call `iphone_run` with the user's instruction and check `verified`. Use `iphone_stop` to interrupt. Do not repeat an unverified action without checking the phone.
+Use the direct MCP tools. You plan and verify each operation. Open iphone-use on the Mac and check `iphone_status` first. Stop with `iphone_stop`.
 
-For an external agent without MCP, open iphone-use and check the connection with `node scripts/client.ts` in this skill directory. For an interactive session run `node scripts/repl.ts`. Import `call` from `scripts/client.ts` and await `call('Agent.run', {text: instruction})` for the user's instruction. Check `verified` and `results`. For local inspection use `Device.status`, `Accessibility.snapshot`, `Screen.capture`, `Safari.contexts` or `Safari.snapshot` with a context id. Pass the exact site origin to both Safari calls, e.g. `{origin:"https://example.org"}`. Only the visible tab is read. With many matching tabs, pass `{origin,id}` for the foreground tab. Stop with `Control.stop`. Keep private content and tokens out of logs. The native app handles confirmation.
+- Locate apps with `iphone_apps` and a narrow query. Use `iphone_launch`, `iphone_home`, `iphone_switcher` and `iphone_close` for navigation.
+- Use `iphone_observe` for visible controls. Filter by query, types or screen half. Request values only when needed. Follow nextOffset to page. Bounds use [x, y, width, height] in points. A ref identifies a specific visible control. Reobserve after navigation, rotation or a stale-ref error.
+- Use `iphone_tap` with ref, label or coordinates. Use `iphone_type` for a focused field. Use `iphone_wait` with condition `tap` for one delayed tap, `visible` or `gone` for polling. Use `iphone_find` to scroll in search of an item.
+- Use `iphone_scroll`, `iphone_gesture`, `iphone_drag`, `iphone_move_icon` or `iphone_touch` for a timed one- or two-finger path. A path like `[[{"x":100,"y":500},{"x":100,"y":150}]]` swipes up.
+- For a known sequence use `iphone_batch` with `steps` like `[{"kind":"launch","app":"Clock"},{"kind":"wait","condition":"tap","label":"Stopwatch"}]`. Each kind is an action tool suffix. Use `iphone_keys` for a group of observed keypad Key refs. Set `after:true` to inspect the result in the same call. A screen change alone cannot establish task success. Check the actual goal and never replay a partial batch.
+- Request `iphone_screenshot` only when visual detail matters. The image may include personal content. Scale image pixels to the reported point dimensions. Use `iphone_safari` with the exact origin for visible-tab DOM inspection, then use native actions.
+- Without MCP, import `call` from `scripts/client.ts`. Use `Accessibility.observe` and `Input.batch` as defined in `scripts/protocol.ts`. Keep screen contents and tokens out of logs. Let the Mac handle confirmation.
 
 ## Phone behavior
 

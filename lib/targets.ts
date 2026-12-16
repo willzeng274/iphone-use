@@ -4,7 +4,7 @@ import { Problem, check, norm, spring } from './device.ts'
 export class Missing extends Problem {}
 export class Ambiguous extends Problem {}
 
-// References exist only inside one model turn. Verify the observed element on
+// References are local to a voice turn or bridge session. Verify the observed element on
 // the current phone before deriving a tap point. Never replay old coordinates.
 export function resolveControl(
   binding: Binding,
