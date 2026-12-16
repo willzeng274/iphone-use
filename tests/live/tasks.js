@@ -1,6 +1,6 @@
 // Explicit groups only. Uses the running Mac app's agent, then reads the
 // phone independently. Do not print the screen, transcript or typed text.
-import { call } from '../../examples/client.js'
+import { call } from '../../examples/client.ts'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const snapshot = () => call('Accessibility.snapshot')

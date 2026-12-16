@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { prepareSpeech, Drafts } from '../../lib/speech.js'
+import { prepareSpeech, Drafts } from '../../lib/speech.ts'
 test('Swift audio windows produce valid mono WAV drafts and one final Node transcription', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'iphone-voice-fixture-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

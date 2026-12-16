@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
-import { Control } from '../lib/control.js'
-import { flatten, target } from '../lib/actions.js'
-import { validate, opposite } from '../lib/intent.js'
-import { Device } from '../lib/device.js'
-import { model, serviceTier } from '../lib/codex.js'
-import { transcribe } from '../lib/speech.js'
+import { Control } from '../lib/control.ts'
+import { flatten, target } from '../lib/actions.ts'
+import { validate, opposite } from '../lib/intent.ts'
+import { Device } from '../lib/device.ts'
+import { model, serviceTier } from '../lib/codex.ts'
+import { transcribe } from '../lib/speech.ts'
 
 function setup() {
   const d = new Device()
@@ -132,7 +132,7 @@ test('Safari inspection failure leaves the native driver untouched', async () =>
   )
   assert.equal(d.sid, 'native-session')
 })
-import { needsReview } from '../lib/review.js'
+import { needsReview } from '../lib/review.ts'
 test('routine navigation and typing skip review, even from agents', () => {
   for (const a of [
     { kind: 'type', text: 'Maps' },

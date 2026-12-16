@@ -4,10 +4,10 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { Session } from '../lib/session.js'
-import { PhoneREPL } from '../lib/repl.js'
-import { plannerPayload, readPlan, model, timing } from '../lib/codex.js'
-import { instructions } from '../lib/intent.js'
+import { Session } from '../lib/session.ts'
+import { PhoneREPL } from '../lib/repl.ts'
+import { plannerPayload, readPlan, model, timing } from '../lib/codex.ts'
+import { instructions } from '../lib/intent.ts'
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'iphone-use-history-'))

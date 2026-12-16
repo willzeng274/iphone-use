@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { panel } from '../support/panel.js'
-import { call } from '../../examples/client.js'
+import { call } from '../../examples/client.ts'
 
 const cases = [
   [
@@ -104,13 +104,13 @@ async function main() {
     'Quit the panel before the physical suite',
   )
   for (const name of [
-    'bridge.js',
-    'lib/intent.js',
-    'lib/actions.js',
-    'lib/batch.js',
-    'lib/repl.js',
-    'lib/display.js',
-    'lib/control.js',
+    'bridge.ts',
+    'lib/intent.ts',
+    'lib/actions.ts',
+    'lib/batch.ts',
+    'lib/repl.ts',
+    'lib/display.ts',
+    'lib/control.ts',
     'skills/iphone-use/SKILL.md',
   ]) {
     requireTrue(
@@ -145,7 +145,7 @@ async function main() {
       fixture,
     ])
     execFileSync(fixture, names)
-    const child = spawn(process.execPath, [join(bundle, 'bridge.js')], {
+    const child = spawn(process.execPath, [join(bundle, 'bridge.ts')], {
       env: { ...process.env, NODE_OPTIONS: '', NODE_DEBUG: '' },
       stdio: ['pipe', 'pipe', 'ignore'],
     })

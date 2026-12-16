@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Control } from '../lib/control.js'
-import { observation } from '../lib/repl.js'
-import { decodePlan } from '../lib/intent.js'
-import { displayState, matchesReadout } from '../lib/display.js'
+import { Control } from '../lib/control.ts'
+import { observation } from '../lib/repl.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { displayState, matchesReadout } from '../lib/display.ts'
 const app = 'com.apple.calculator'
 const rect = (x, y) => ({ x, y, width: 50, height: 44 })
 const keys = ['Clear', '2', '9', 'Multiply', '1', 'Point', '5', 'Equals'].map((label, i) => ({

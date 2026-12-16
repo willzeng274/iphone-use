@@ -2,7 +2,7 @@ import { register } from 'node:module'
 import { Server } from 'node:net'
 import { homedir } from 'node:os'
 import assert from 'node:assert/strict'
-import { Device } from '../../lib/device.js'
+import { Device } from '../../lib/device.ts'
 
 assert.ok(process.send && homedir() === process.env.FIXTURE_HOME)
 register('./offline-loader.js', import.meta.url)
@@ -150,4 +150,4 @@ globalThis.fetch = async (url, options) => {
     })
   return new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join(''))
 }
-await import('../../bridge.js')
+await import('../../bridge.ts')

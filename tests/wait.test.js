@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep, setImmediate as tick } from 'node:timers/promises'
-import { Control } from '../lib/control.js'
-import { validate, decodePlan } from '../lib/intent.js'
-import { waitForTarget } from '../lib/wait.js'
+import { Control } from '../lib/control.ts'
+import { validate, decodePlan } from '../lib/intent.ts'
+import { waitForTarget } from '../lib/wait.ts'
 
 const size = { width: 440, height: 956 }
 const button = (label, extra = {}) => ({

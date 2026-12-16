@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { panel } from '../support/panel.js'
-import { call } from '../../examples/client.js'
+import { call } from '../../examples/client.ts'
 
 const bundle = '/Applications/iphone-use.app/Contents/Resources'
 const now = () => Math.round(performance.now())
@@ -78,7 +78,7 @@ async function main() {
       fixture,
     ])
     execFileSync(fixture, [name])
-    const child = spawn(process.execPath, [join(bundle, 'bridge.js')], {
+    const child = spawn(process.execPath, [join(bundle, 'bridge.ts')], {
       env: { ...process.env, NODE_OPTIONS: '', NODE_DEBUG: '' },
       stdio: ['pipe', 'pipe', 'ignore'],
     })

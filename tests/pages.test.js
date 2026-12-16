@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freeSlot, movePage, pageDrag } from '../lib/pages.js'
-import { spring } from '../lib/device.js'
-import { observation } from '../lib/repl.js'
-import { decodePlan } from '../lib/intent.js'
+import { freeSlot, movePage, pageDrag } from '../lib/pages.ts'
+import { spring } from '../lib/device.ts'
+import { observation } from '../lib/repl.ts'
+import { decodePlan } from '../lib/intent.ts'
 const size = { width: 440, height: 956 }
 const icon = (label, x, y, w = 86, h = 88) => ({
   type: 'Icon',

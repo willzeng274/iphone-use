@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
-import { Control } from '../lib/control.js'
-import { decodePlan } from '../lib/intent.js'
+import { Control } from '../lib/control.ts'
+import { decodePlan } from '../lib/intent.ts'
 
 const ask = { action: 'confirm', target: 'Give the app full access to your account?' }
 const tap = { action: 'tap', target: 'Allow' }

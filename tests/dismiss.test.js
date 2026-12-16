@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Control } from '../lib/control.js'
-import { decodePlan } from '../lib/intent.js'
+import { Control } from '../lib/control.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { voiceInput } from './support/voice.js'
 
 function fixture(title, secure = false) {
   const calls = []
@@ -38,7 +39,7 @@ function fixture(title, secure = false) {
 }
 test('voice can decline an alert even if the enclosing alert mentions sign-in', async () => {
   const { c, calls } = fixture('Sign In to iCloud')
-  assert.ok((await c.run('Agent.voice', {}, true)).verified)
+  assert.ok((await c.run('Agent.voice', voiceInput(), true)).verified)
   assert.deepEqual(calls, [['tap', { x: 80, y: 120 }]])
 })
 test('dismissal works on secure screens by name, wait and manual click', async () => {

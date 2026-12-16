@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
-import { Preview } from '../lib/preview.js'
-import { Control } from '../lib/control.js'
+import { Preview } from '../lib/preview.ts'
+import { Control } from '../lib/control.ts'
 
 function setup() {
   let now = 10000
@@ -101,7 +101,7 @@ test('stalled stream reconnects without a second action, lock suppresses a delay
   assert.equal(frames.length, 1)
   assert.equal(video.status().streaming, false)
 })
-import { swipe } from '../lib/gestures.js'
+import { swipe } from '../lib/gestures.ts'
 test('touch scrolls stay within the screen, in both orientations and along both axes', () => {
   for (const size of [
     { width: 440, height: 956 },

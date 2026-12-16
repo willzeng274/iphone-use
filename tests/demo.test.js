@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Session } from '../lib/session.js'
-import { plannerPayload } from '../lib/codex.js'
-import { observation, PhoneREPL } from '../lib/repl.js'
-import { perform } from '../lib/actions.js'
-import { spring } from '../lib/device.js'
-import { decodePlan } from '../lib/intent.js'
-import { iconMove } from '../lib/targets.js'
+import { Session } from '../lib/session.ts'
+import { plannerPayload } from '../lib/codex.ts'
+import { observation, PhoneREPL } from '../lib/repl.ts'
+import { perform } from '../lib/actions.ts'
+import { spring } from '../lib/device.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { iconMove } from '../lib/targets.ts'
 
 const viewport = { width: 440, height: 956 },
   signal = new AbortController().signal
@@ -132,7 +132,7 @@ test('writeNote supports new lines exclusively in a focused Notes text view', as
   assert.equal(count, 1)
 })
 test('geometry reads only use unlocked, unobstructed Home grids and discard off-screen icons', async () => {
-  const { observe } = await import('../lib/actions.js')
+  const { observe } = await import('../lib/actions.ts')
   const queries = []
   let overlay = false
   const d = {

@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
-import { PhoneREPL, observation } from '../lib/repl.js'
-import { Drafts } from '../lib/speech.js'
-import { Control } from '../lib/control.js'
-import { decodePlan, validate } from '../lib/intent.js'
-import { spring } from '../lib/device.js'
-import { iconMove, Missing, pointFor } from '../lib/targets.js'
-import { stack, cardPoint } from '../lib/switcher.js'
-import { gesture } from '../lib/gestures.js'
+import { PhoneREPL, observation } from '../lib/repl.ts'
+import { Drafts } from '../lib/speech.ts'
+import { Control } from '../lib/control.ts'
+import { decodePlan, validate } from '../lib/intent.ts'
+import { spring } from '../lib/device.ts'
+import { iconMove, Missing, pointFor } from '../lib/targets.ts'
+import { stack, cardPoint } from '../lib/switcher.ts'
+import { gesture } from '../lib/gestures.ts'
+import { voiceInput } from './support/voice.js'
 
 const size = { width: 440, height: 956 }
 function node(type, label, x = 50, y = 100) {
@@ -220,13 +221,13 @@ test('a new voice turn cancels the active plan and leaves the next turn runnable
   c.drafts = new Drafts(async () => 'Open Maps')
   c.repl.model = async (_, signal) =>
     new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
-  const pending = c.run('Agent.voice', {}, true)
+  const pending = c.run('Agent.voice', voiceInput(), true)
   await tick()
   assert.equal(c.steer(), true)
   await assert.rejects(pending, (e) => e.stopped === false)
   assert.equal(calls.length, 0)
   c.repl.model = async () => [{ kind: 'inspect' }]
-  assert.equal((await c.run('Agent.voice', {}, true)).verified, true)
+  assert.equal((await c.run('Agent.voice', voiceInput(), true)).verified, true)
 })
 test('reuse only the current quiet-period draft, no preview action or stale transcript', async () => {
   let calls = 0

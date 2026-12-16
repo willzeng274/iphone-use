@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Control } from '../../lib/control.js'
-import { decodePlan } from '../../lib/intent.js'
-import { Drafts } from '../../lib/speech.js'
+import { Control } from '../../lib/control.ts'
+import { decodePlan } from '../../lib/intent.ts'
+import { Drafts } from '../../lib/speech.ts'
+import { voiceInput } from '../support/voice.js'
 
 const math = 'Clear > Clear > 2 > 9 > Multiply > 1 > Point > 1 > 5 > Equals | 29×1.15 | 33.35'
 const names = ['1', '2', '5', '9', 'Multiply', 'Point', 'Equals', 'Clear']
@@ -83,7 +84,7 @@ for (const landscape of [false, true]) {
     async () => {
       for (let shift = 0; shift < names.length; shift++) {
         const { c, calls } = fixture({ landscape, shift })
-        const reply = await c.run('Agent.voice', {}, true)
+        const reply = await c.run('Agent.voice', voiceInput(), true)
         assert.equal(reply.results[0].answer, '33.35')
         assert.equal(calls.length, 1)
       }
@@ -92,12 +93,12 @@ for (const landscape of [false, true]) {
 }
 test('a late display update triggers reads without another touch', async () => {
   const { c, calls } = fixture({ settle: 2 })
-  assert.ok((await c.run('Agent.voice', {}, true)).verified)
+  assert.ok((await c.run('Agent.voice', voiceInput(), true)).verified)
   assert.equal(calls.length, 1)
 })
 test('a missing decimal fails even if the calculator responds to the wrong input', async () => {
   const { c, calls } = fixture({ drop: 6 })
-  const r = await c.run('Agent.voice', {}, true)
+  const r = await c.run('Agent.voice', voiceInput(), true)
   assert.equal(r.verified, false)
   assert.equal(r.results[0].answer, undefined)
   assert.equal(calls.length, 1)
@@ -110,6 +111,6 @@ test('stopping during the model turn prevents later device dispatch', async () =
     c.stop()
     return answer
   }
-  await assert.rejects(c.run('Agent.voice', {}, true), /Stopped/)
+  await assert.rejects(c.run('Agent.voice', voiceInput(), true), /Stopped/)
   assert.equal(calls.length, 0)
 })

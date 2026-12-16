@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Control } from '../lib/control.js'
-import { observation } from '../lib/repl.js'
-import { decodePlan } from '../lib/intent.js'
+import { Control } from '../lib/control.ts'
+import { observation } from '../lib/repl.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { voiceInput } from './support/voice.js'
 
 const key = (label, x, y, type = 'Key') => ({
   type,
@@ -43,7 +44,7 @@ test('the model can select any observed legend by ref with no app or symbol mapp
       assert.deepEqual([item.x, item.y], [478, 388])
       return decodePlan({ steps: [{ action: 'tap', target: item.ref }] }, 'Click the dot.')
     }
-    assert.equal((await c.run('Agent.voice', {}, true)).verified, true)
+    assert.equal((await c.run('Agent.voice', voiceInput(), true)).verified, true)
     assert.deepEqual(calls, [['tap', { x: 478, y: 388 }]])
   }
 })

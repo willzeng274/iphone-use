@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "bridge.ts",
+    "lib/**/*.ts",
+    "examples/**/*.ts",
+    "skills/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/types/**/*.ts"
+  ]
+}

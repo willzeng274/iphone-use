@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeInspection, pageSnapshot } from '../lib/inspection.js'
-import { decodePlan } from '../lib/intent.js'
-import { PhoneREPL, observation } from '../lib/repl.js'
-import { Control } from '../lib/control.js'
-import { captureForLook } from '../lib/vision.js'
-import { plannerPayload } from '../lib/codex.js'
+import { decodeInspection, pageSnapshot } from '../lib/inspection.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { PhoneREPL, observation } from '../lib/repl.ts'
+import { Control } from '../lib/control.ts'
+import { captureForLook } from '../lib/vision.ts'
+import { plannerPayload } from '../lib/codex.ts'
 const viewport = { width: 440, height: 956 },
   signal = new AbortController().signal
 const fixture = {

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Control } from '../lib/control.js'
-import { decodePlan } from '../lib/intent.js'
-import { keyPaths } from '../lib/batch.js'
+import { Control } from '../lib/control.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { keyPaths } from '../lib/batch.ts'
+import { voiceInput } from './support/voice.js'
 
 const key = (label, x, type = 'Key') => ({
   type,
@@ -53,7 +54,7 @@ function rig() {
 }
 test('dictation supplies screen refs in the first turn and one ordered device call for a group', async () => {
   const { c, actions } = rig()
-  const result = await c.run('Agent.voice', {}, true)
+  const result = await c.run('Agent.voice', voiceInput(), true)
   assert.equal(result.verified, true)
   assert.equal(actions.length, 1)
   assert.deepEqual(
@@ -82,7 +83,7 @@ test('no mixed-screen, unbound, raw-coordinate or confirmation batches', async (
     const { c, keys, actions } = rig()
     if (type === 'Button') keys[1].type = type
     else keys.push(key('Other', 250, type))
-    await assert.rejects(c.run('Agent.voice', {}, true))
+    await assert.rejects(c.run('Agent.voice', voiceInput(), true))
     assert.equal(actions.length, 0)
   }
   assert.throws(() =>
@@ -105,10 +106,10 @@ test('do not repeat a batch when a driver fails after dispatch', async () => {
     if (n === '/actions') throw Error('disconnected')
     return v
   }
-  await assert.rejects(c.run('Agent.voice', {}, true), /disconnected/)
+  await assert.rejects(c.run('Agent.voice', voiceInput(), true), /disconnected/)
   assert.equal(actions.length, 1)
 })
-import { dispatchKeys } from '../lib/batch.js'
+import { dispatchKeys } from '../lib/batch.ts'
 test('restore the driver setting after a failed batch and after a stop before dispatch', async () => {
   for (const stop of [false, true]) {
     const controller = new AbortController(),

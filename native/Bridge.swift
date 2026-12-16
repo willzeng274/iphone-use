@@ -39,7 +39,7 @@ final class Bridge {
                 where: FileManager.default.isExecutableFile(atPath:))
         else { throw CocoaError(.fileNoSuchFile) }
         task.executableURL = URL(fileURLWithPath: node)
-        task.arguments = [resources.appendingPathComponent("bridge.js").path]
+        task.arguments = [resources.appendingPathComponent("bridge.ts").path]
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = paths.joined(separator: ":")
         env.removeValue(forKey: "NODE_OPTIONS")

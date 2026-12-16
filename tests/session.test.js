@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, statSync, existsSync, readFileSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { Session } from '../lib/session.js'
-import { identity, match } from '../lib/identity.js'
-import { readPlan, model } from '../lib/codex.js'
-import { Control } from '../lib/control.js'
+import { Session } from '../lib/session.ts'
+import { identity, match } from '../lib/identity.ts'
+import { readPlan, model } from '../lib/codex.ts'
+import { Control } from '../lib/control.ts'
 function login(id, plan = 'pro', claim = id) {
   const body = Buffer.from(
     JSON.stringify({

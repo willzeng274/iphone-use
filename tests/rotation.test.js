@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Control } from '../lib/control.js'
-import { validate } from '../lib/intent.js'
+import { Control } from '../lib/control.ts'
+import { validate } from '../lib/intent.ts'
 
 test('rotation changes the viewport and verifies both directions', async () => {
   let orientation = 'PORTRAIT'

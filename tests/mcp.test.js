@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handleMessage } from '../skills/iphone-use/scripts/mcp.js'
+import { handleMessage } from '../skills/iphone-use/scripts/mcp.ts'
 
 const message = (method, params) => ({ jsonrpc: '2.0', id: 1, method, params })
 const tool = (name, args, rpc) =>

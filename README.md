@@ -6,11 +6,12 @@ Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriver
 <summary>Set up Xcode, WebDriverAgent and the Mac app</summary>
 
 1. Open Xcode. Connect your iPhone over USB, tap **Trust**, and enable **Settings → Privacy & Security → Developer Mode**. Restart the phone and unlock it.
-2. Run the following from this directory and sign in to Codex with your personal account.
+2. Use Node 24.12 or later. Run these commands from this directory and sign in to Codex with your personal account.
 
    ```sh
    brew install node@24 libimobiledevice ideviceinstaller
    export PATH="$(brew --prefix node@24)/bin:$PATH"
+   npm ci
    npm install -g appium@4.1.0 @openai/codex
    appium driver install xcuitest@13.10.1
    codex login
@@ -32,12 +33,12 @@ Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriver
 
 ## Agent usage
 
-Run `npm run codex` once to connect Codex. Open **iphone-use**, start a new Codex chat and ask “On my iPhone, open Clock and show the stopwatch.”
+Run `npm run codex` after installing or upgrading from JavaScript. Open **iphone-use**, start a new Codex chat and ask “On my iPhone, open Clock and show the stopwatch.”
 
-Other agents can use the [MCP server](skills/iphone-use/scripts/mcp.js) or the [JavaScript client](examples/client.js).
+Other agents can use the [MCP server](skills/iphone-use/scripts/mcp.ts) or the [TypeScript client](examples/client.ts).
 
-```js
-import { call } from './examples/client.js'
+```ts
+import { call } from './examples/client.ts'
 
 const { verified } = await call('Agent.run', { text: 'Open Clock and show the stopwatch' })
 ```
