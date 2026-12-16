@@ -31,3 +31,5 @@ Control a USB-connected iPhone by voice, text, or mouse from a floating Mac pane
 Click the mic to start or stop, hold it for one instruction, or press **⌘L** to type. Right-click the mic to disable on-demand screenshots. Voice clips, instructions, filtered controls and requested screenshots go to Codex. The live preview stays local.
 
 Run `npm test` for offline checks. With the app open, `npm run repl` controls the phone locally.
+
+With the panel open and phone unlocked, run `node tests/live/tasks.mjs --run-on-phone clock calculator`. Other groups include `store`, `safari`, `notes`, `reminders` and `pages`. These control your phone. Start `pages` with Kap visible on page one. It moves Kap to page two and back.
