@@ -1,0 +1,4 @@
+interface:
+  display_name: "iphone-use"
+  short_description: "Control a USB iPhone from this Mac"
+  default_prompt: "Use $iphone-use to open the App Store on my connected iPhone and verify it opened."

@@ -1,0 +1,14 @@
+.local/
+.DS_Store
+node_modules/
+.env*
+*.ipa
+*.app/
+*.mobileprovision
+*.p12
+*.pem
+*.key
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.log
