@@ -5,7 +5,7 @@ description: Operate the user's USB-connected iPhone from a Mac through iphone-u
 
 # iphone-use
 
-For an external agent, open iphone-use and check the connection with `node scripts/client.mjs` in this skill directory. For an interactive session run `node scripts/repl.mjs`. Import `call` from `scripts/client.mjs` and await `call('Agent.run', {text: instruction})` for the user's instruction. Check `verified` and `results`. For local inspection use `Device.status`, `Accessibility.snapshot`, `Screen.capture`, `Safari.contexts` or `Safari.snapshot` with a context id. Stop with `Control.stop`. Keep private content and tokens out of logs. The native app handles confirmation.
+For an external agent, open iphone-use and check the connection with `node scripts/client.mjs` in this skill directory. For an interactive session run `node scripts/repl.mjs`. Import `call` from `scripts/client.mjs` and await `call('Agent.run', {text: instruction})` for the user's instruction. Check `verified` and `results`. For local inspection use `Device.status`, `Accessibility.snapshot`, `Screen.capture`, `Safari.contexts` or `Safari.snapshot` with a context id. Pass the exact site origin to both Safari calls, e.g. `{origin:"https://example.org"}`. Only the visible tab is read. With many matching tabs, pass `{origin,id}` for the foreground tab. Stop with `Control.stop`. Keep private content and tokens out of logs. The native app handles confirmation.
 
 ## Phone behavior
 

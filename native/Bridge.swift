@@ -5,7 +5,6 @@ final class Bridge {
     let task=Process(),input=Pipe(),output=Pipe()
     var received:(Object)->Void = {_ in}
     var ended:()->Void = {}
-    private var partial=Data()
     private let frameLock=NSLock()
     private var newest:Data?
     // When the panel is dragged or macOS delays painting, display only the
@@ -44,23 +43,31 @@ final class Bridge {
         try task.run()
         DispatchQueue.global(qos:.userInitiated).async{[weak self] in
             guard let self else{return}
-            let file=self.output.fileHandleForReading
-            while true {
-                let bytes=file.availableData
-                if bytes.isEmpty {return}
-                self.partial.append(bytes)
-                while let n=self.partial.firstIndex(of:10){
-                    let line=self.partial[..<n]
-                    if let json=try? JSONSerialization.jsonObject(with:line) as? Object {
-                        if let b64=json["frame"] as? String,let data=Data(base64Encoded:b64){
-                            self.enqueueFrame(data)
-                        }else{DispatchQueue.main.async{self.received(json)}}
-                    }
-                    self.partial.removeSubrange(...n)
-                }
-                if self.partial.count>12000000 {self.partial.removeAll()}
-            }
+            self.readMessages(self.output.fileHandleForReading)
         }
+    }
+    func readMessages(_ file:FileHandle) {
+        var partial=Data()
+        // The worker lives until Quit. Drain Foundation's temporary pipe,
+        // JSON and base64 objects on every read, even for incomplete frames.
+        while autoreleasepool(invoking: { () -> Bool in
+            let bytes=file.availableData
+            guard !bytes.isEmpty else {return false}
+            var start=bytes.startIndex
+            while let end=bytes[start...].firstIndex(of:10) {
+                partial.append(bytes[start..<end])
+                if let json=try? JSONSerialization.jsonObject(with:partial) as? Object {
+                    if let b64=json["frame"] as? String,let data=Data(base64Encoded:b64){
+                        self.enqueueFrame(data)
+                    }else{DispatchQueue.main.async{self.received(json)}}
+                }
+                partial.removeAll(keepingCapacity:true)
+                start=bytes.index(after:end)
+            }
+            partial.append(bytes[start...])
+            if partial.count>12000000 {partial.removeAll()}
+            return true
+        }) {}
     }
     func send(_ method:String,_ params:Object=[:],_ id:Int=0){
         guard task.isRunning else{return}

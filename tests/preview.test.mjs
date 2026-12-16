@@ -78,3 +78,15 @@ test('touch scrolls stay within the screen, in both orientations and along both 
     }
   }
 })
+test('idle frames keep the preview alive and changed frames are delivered immediately',async()=>{
+  const {video,writers,frames,advance}=setup()
+  video.tick()
+  for(const key of [1,1,1,2,2,2,2,2,2,2]){
+    advance(100)
+    writers[0].enqueue(jpeg(key))
+    await tick()
+    assert.equal(video.status().ageMs,0)
+  }
+  assert.deepEqual(frames,[['stream',1],['stream',2],['stream',2]])
+  video.close()
+})

@@ -69,6 +69,16 @@ const groups={
       inApp(s,'mobilesafari')&&has(s,/^Example Domain$/i)&&s.nodes.some(n=>n.type==='TextField'&&/\bexample\.org\b/i.test(n.value))&&
       !s.nodes.some(n=>n.type==='Keyboard'))
   },
+  async dom(){
+    const origin='https://example.org'
+    const t=performance.now()
+    const page=await call('Safari.snapshot',{origin})
+    const ms=Math.round(performance.now()-t)
+    const match=page.origin===origin&&page.title==='Example Domain'&&page.controls.some(e=>e.tag==='a')
+    const native=inApp(await snapshot(),'mobilesafari')
+    console.log(JSON.stringify({name:'Safari DOM',ms,match,native}))
+    if(!match||!native)throw Error('Show example.org in Safari and check Web Inspector.')
+  },
   async pages(){
     const initial=await snapshot()
     if(!kap(initial)||page(initial)!==1)throw Error('Show Kap on page one first')

@@ -91,12 +91,13 @@ test('named app launch verifies foreground bundle',async()=>{
   assert.equal((await c.run('App.launch',{app:'App Store'})).results[0].app,'com.apple.AppStore')
 })
 test('reject invalid audio locally',()=>assert.throws(()=>transcribe(Buffer.alloc(128),new AbortController().signal)))
-test('Safari snapshot restores native context after a failure',async()=>{
-  const d=new Device(),contexts=[]
+test('Safari inspection failure leaves the native driver untouched',async()=>{
+  const d=new Device()
+  d.sid='native-session'
   d.contexts=async()=>['WEBVIEW_1']
-  d.cmd=async(path,p)=>{if(path==='/context')contexts.push(p.name);else throw Error('test')}
-  await assert.rejects(d.dom('WEBVIEW_1'))
-  assert.deepEqual(contexts,['WEBVIEW_1','NATIVE_APP'])
+  d.cmd=async()=>assert.fail('Native context should never switch')
+  await assert.rejects(d.dom('WEBVIEW_1',undefined,async()=>{throw Error('stalled')}),/foreground/)
+  assert.equal(d.sid,'native-session')
 })
 import {needsReview} from '../lib/review.mjs'
 test('routine navigation and typing skip review, even from agents',()=>{
@@ -150,4 +151,23 @@ test('permission review is based on the actual grant and target',()=>{
   for(const prompt of ['Grant full account access','Allow access to all your photos','Share my location','Add VPN configuration','Confirm purchase','Allow access to your contacts']){
     assert.equal(review(prompt),true,prompt)
   }
+})
+test('Safari selects exact origins and rejects stale snapshots',async()=>{
+  const d=new Device(),origin='https://example.org'
+  d.active=async()=>'com.apple.mobilesafari'
+  const tab=(id,url)=>({bundleId:'com.apple.mobilesafari',id:'WEBVIEW_'+id,url})
+  const tabs=[tab(1,origin+'.invalid'),tab(2,origin+'/test'),tab(3,'about:blank'),tab(4,'invalid')]
+  d.mobile=async()=>tabs
+  const attempts=[]
+  const inspect=async({origin,ids})=>{attempts.push(ids);return {origin}}
+  assert.deepEqual(await d.contexts(origin),['WEBVIEW_2'])
+  assert.deepEqual(await d.dom(undefined,origin,inspect),{origin})
+  await assert.rejects(d.dom('WEBVIEW_1',origin,inspect),/unavailable/)
+  await assert.rejects(d.contexts(origin+'/test'),/exact/)
+  tabs.push(tab(5,origin))
+  await d.dom(undefined,origin,inspect)
+  await d.dom('WEBVIEW_2',origin,inspect)
+  assert.deepEqual(attempts,[['WEBVIEW_2'],['WEBVIEW_5','WEBVIEW_2'],['WEBVIEW_2']])
+  await assert.rejects(d.dom('WEBVIEW_5',origin,async()=>({origin:'https://elsewhere.invalid'})),/foreground/)
+  await assert.rejects(d.dom('WEBVIEW_5',origin,async()=>{d.active=async()=>'other';return {origin}}),/no longer open/)
 })
