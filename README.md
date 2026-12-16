@@ -1,11 +1,12 @@
 # iphone-use
 
-Control a USB-connected iPhone by voice, text, or mouse from a floating Mac panel. Kap is WebDriverAgent renamed.
+Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriverAgent with a different name and icon.
 
-## Setup
+<details>
+<summary>Set up Xcode, WebDriverAgent and the Mac app</summary>
 
-1. Install Xcode, open it once, and select it under **Settings → Locations → Command Line Tools**. Connect an unlocked iPhone by USB, tap **Trust**, then enable **Settings → Privacy & Security → Developer Mode** and restart the phone.
-2. In Terminal, from this directory, run
+1. Open Xcode. Connect your iPhone over USB, tap **Trust**, and enable **Settings → Privacy & Security → Developer Mode**. Restart the phone and unlock it.
+2. Run the following from this directory and sign in to Codex with your personal account.
 
    ```sh
    brew install node@24 libimobiledevice ideviceinstaller
@@ -16,9 +17,8 @@ Control a USB-connected iPhone by voice, text, or mouse from a floating Mac pane
    appium driver run xcuitest open-wda
    ```
 
-   Use a personal ChatGPT login. The app uses Codex dictation and GPT-6.2 Sol.
-3. In Xcode, select the **WebDriverAgent** project and **WebDriverAgentRunner** target. Under **Signing & Capabilities**, enable automatic signing, select your team and enter a unique bundle ID. Select the **WebDriverAgentRunner** scheme and your iPhone. Choose **Product → Build For → Testing**.
-4. Keep only that phone connected. Run
+3. In Xcode select **WebDriverAgent → WebDriverAgentRunner → Signing & Capabilities**. Enable automatic signing, choose your team and set a unique bundle ID. Select the **WebDriverAgentRunner** scheme and your iPhone, then **Product → Build For → Testing**.
+4. With only this iPhone connected, run
 
    ```sh
    ./scripts/kap.sh --install
@@ -26,12 +26,24 @@ Control a USB-connected iPhone by voice, text, or mouse from a floating Mac pane
    npm start
    ```
 
-5. If prompted, trust your developer profile under **Settings → General → VPN & Device Management** on iPhone. Open **iphone-use** and allow microphone access on the Mac.
+   If prompted, trust the developer profile in **Settings → General → VPN & Device Management**.
 
-Click the mic to start or stop, hold it for one instruction, or press **⌘L** to type. Right-click the mic to disable on-demand screenshots. Voice clips, instructions, filtered controls and requested screenshots go to Codex. The live preview stays local.
+</details>
 
-Run `npm test` for offline checks. With the app open, `npm run repl` controls the phone locally.
+## Agent usage
 
-With the panel open and phone unlocked, run `node tests/live/tasks.js --run-on-phone clock calculator`. Other groups include `store`, `safari`, `notes`, `reminders` and `pages`. These control your phone. Start `pages` with Kap visible on page one. It moves Kap to page two and back.
+Run `npm run codex` once to connect Codex. Open **iphone-use**, start a new Codex chat and ask “On my iPhone, open Clock and show the stopwatch.”
 
-For Safari DOM reads, enable **Settings → Apps → Safari → Advanced → Web Inspector** on iPhone. With example.org visible in Safari, run `node tests/live/tasks.js --run-on-phone dom`.
+Other agents can use the [MCP server](skills/iphone-use/scripts/mcp.js) or the [JavaScript client](examples/client.js).
+
+```js
+import { call } from './examples/client.js'
+
+const { verified } = await call('Agent.run', { text: 'Open Clock and show the stopwatch' })
+```
+
+## Mac controls
+
+Click the mic to talk, press **⌘L** to type, or click and drag the preview. Drag an edge to resize. **⌘0** resets the size.
+
+Voice clips, commands, selected controls and requested screenshots go to Codex. The live preview stays local.

@@ -1,6 +1,6 @@
 {
   "name": "iphone-use",
-  "version": "1.10.1",
+  "version": "1.11.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,6 +16,17 @@
     "test:integration": "node --test tests/integration/*.test.js",
     "test:e2e": "node --test tests/e2e/*.test.js",
     "test:voice": "bash scripts/check-voice.sh",
-    "test:phone": "node tests/live/phone.js --run-on-phone"
+    "test:phone": "node tests/live/phone.js --run-on-phone",
+    "codex": "node scripts/connect-codex.js",
+    "format": "prettier --write \"**/*.js\" && swift-format format -i native/*.swift tests/*.swift tests/support/*.swift scripts/*.swift"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true,
+    "semi": false,
+    "trailingComma": "all"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }
