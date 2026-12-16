@@ -32,6 +32,6 @@ Click the mic to start or stop, hold it for one instruction, or press **⌘L** t
 
 Run `npm test` for offline checks. With the app open, `npm run repl` controls the phone locally.
 
-With the panel open and phone unlocked, run `node tests/live/tasks.mjs --run-on-phone clock calculator`. Other groups include `store`, `safari`, `notes`, `reminders` and `pages`. These control your phone. Start `pages` with Kap visible on page one. It moves Kap to page two and back.
+With the panel open and phone unlocked, run `node tests/live/tasks.js --run-on-phone clock calculator`. Other groups include `store`, `safari`, `notes`, `reminders` and `pages`. These control your phone. Start `pages` with Kap visible on page one. It moves Kap to page two and back.
 
-For Safari DOM reads, enable **Settings → Apps → Safari → Advanced → Web Inspector** on iPhone. With example.org visible in Safari, run `node tests/live/tasks.mjs --run-on-phone dom`.
+For Safari DOM reads, enable **Settings → Apps → Safari → Advanced → Web Inspector** on iPhone. With example.org visible in Safari, run `node tests/live/tasks.js --run-on-phone dom`.

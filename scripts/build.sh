@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-node scripts/pin.mjs
+node scripts/pin.js
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 app="$build/iphone-use.app"
@@ -20,7 +20,7 @@ for tool in node appium codex idevice_id; do
   path=$(command -v "$tool") || { echo "Missing $tool" >&2; exit 1; }
   dirname "$path"
 done > "$app/Contents/Resources/runtime-paths"
-cp -R lib skills bridge.mjs tests/sample.wav "$app/Contents/Resources/"
+cp -R lib skills package.json bridge.js tests/sample.wav "$app/Contents/Resources/"
 swiftc -swift-version 5 -O native/*.swift -o "$app/Contents/MacOS/iPhoneUse"
 swift scripts/icon.swift "$build/Icon.iconset"
 iconutil -c icns "$build/Icon.iconset" -o "$app/Contents/Resources/iPhoneUse.icns"

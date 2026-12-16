@@ -31,7 +31,7 @@ final class Bridge {
         let paths=configured.split(separator:"\n").map(String.init)+["/opt/homebrew/bin","/usr/local/bin","/usr/bin","/bin","/usr/sbin","/sbin"]
         guard let node=paths.map({$0+"/node"}).first(where:FileManager.default.isExecutableFile(atPath:)) else {throw CocoaError(.fileNoSuchFile)}
         task.executableURL=URL(fileURLWithPath:node)
-        task.arguments=[resources.appendingPathComponent("bridge.mjs").path]
+        task.arguments=[resources.appendingPathComponent("bridge.js").path]
         var env=ProcessInfo.processInfo.environment
         env["PATH"]=paths.joined(separator:":")
         env.removeValue(forKey:"NODE_OPTIONS")

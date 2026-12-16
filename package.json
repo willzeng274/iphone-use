@@ -10,12 +10,12 @@
     "build": "bash scripts/build.sh",
     "start": "open -a 'iphone-use'",
     "test": "npm run test:unit && npm run test:integration && npm run test:e2e && npm run test:voice",
-    "client": "node examples/client.mjs",
-    "repl": "node skills/iphone-use/scripts/repl.mjs",
-    "test:unit": "node --test tests/*.test.mjs",
-    "test:integration": "node --test tests/integration/*.test.mjs",
-    "test:e2e": "node --test tests/e2e/*.test.mjs",
+    "client": "node examples/client.js",
+    "repl": "node skills/iphone-use/scripts/repl.js",
+    "test:unit": "node --test tests/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js",
+    "test:e2e": "node --test tests/e2e/*.test.js",
     "test:voice": "bash scripts/check-voice.sh",
-    "test:phone": "node tests/live/phone.mjs --run-on-phone"
+    "test:phone": "node tests/live/phone.js --run-on-phone"
   }
 }
