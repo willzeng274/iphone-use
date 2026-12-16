@@ -1,13 +1,14 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
 import { Control } from '../../lib/control.ts'
 import { decodePlan } from '../../lib/intent.ts'
 import { Drafts } from '../../lib/speech.ts'
-import { voiceInput } from '../support/voice.js'
+import { stubDevice, type KeyPaths } from '../support/device.ts'
+import { voiceInput } from '../support/voice.ts'
 
 const math = 'Clear > Clear > 2 > 9 > Multiply > 1 > Point > 1 > 5 > Equals | 29×1.15 | 33.35'
 const names = ['1', '2', '5', '9', 'Multiply', 'Point', 'Equals', 'Clear']
-const label = (v, y) => ({
+const label = (v: string, y: number) => ({
   type: 'StaticText',
   value: v,
   isVisible: true,
@@ -27,10 +28,10 @@ function fixture({ landscape = false, shift = 0, drop = -1, settle = 0 } = {}) {
       height: 46,
     },
   }))
-  const calls = []
+  const calls: KeyPaths[] = []
   let content = ['28×1×1'],
     waiting = 0
-  const d = {
+  const d = stubDevice({
     sid: 'fixture',
     size,
     connect: async () => {},
@@ -45,10 +46,12 @@ function fixture({ landscape = false, shift = 0, drop = -1, settle = 0 } = {}) {
       if (path === '/appium/device/is_locked') return false
       if (path === '/appium/settings') return { animationCoolOffTimeout: 2 }
       assert.equal(path, '/actions')
+      assert.ok(p?.actions)
       calls.push(p.actions)
       // Independently hit-test the emitted coordinates against the simulated device.
       const input = p.actions.map((path) => {
-        const { x, y } = path.actions.find((a) => a.type === 'pointerMove')
+        const { x, y } = path.actions.find((a) => a.type === 'pointerMove')!
+        assert.ok(x !== undefined && y !== undefined)
         return keys.find(
           (k) => Math.abs(x - k.rect.x - 22) < 22 && Math.abs(y - k.rect.y - 23) < 23,
         )?.label
@@ -67,11 +70,12 @@ function fixture({ landscape = false, shift = 0, drop = -1, settle = 0 } = {}) {
       }
       waiting = settle
     },
-  }
+  })
   const c = new Control(d)
   c.drafts = new Drafts(async () => 'Calculate 29 times 1.15')
-  c.repl.model = async (text, signal, { progress }) => {
-    const screen = progress.observation
+  c.repl.model = async (text, _signal, { progress }) => {
+    const screen = progress?.observation
+    assert.ok(screen)
     assert.equal(screen.readout, 'existing input')
     assert.doesNotMatch(JSON.stringify(screen), /28×1×1/)
     return decodePlan({ steps: [{ action: 'tapSequence', target: math }] }, text, screen.visible)

@@ -1,12 +1,14 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, statSync, existsSync, readFileSync, rmdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { Session } from '../lib/session.ts'
-import { identity, match } from '../lib/identity.ts'
-import { readPlan, model } from '../lib/codex.ts'
+import { test } from 'node:test'
+import { model, readPlan } from '../lib/codex.ts'
 import { Control } from '../lib/control.ts'
-function login(id, plan = 'pro', claim = id) {
+import { identity, match } from '../lib/identity.ts'
+import { Session } from '../lib/session.ts'
+import { stubDevice } from './support/device.ts'
+
+function login(id: string, plan = 'pro', claim = id) {
   const body = Buffer.from(
     JSON.stringify({
       'https://api.openai.com/auth': { chatgpt_plan_type: plan, chatgpt_account_id: claim },
@@ -24,6 +26,7 @@ test('reject workspace plans, mismatched claims and other personal accounts', ()
     assert.throws(() => identity(login('a', tier)))
   assert.throws(() => identity(login('a', 'pro', 'b')))
   assert.throws(() => match(identity(login('b')).owner, pinned))
+  // @ts-expect-error Deliberately exercise missing OAuth tokens at the runtime boundary.
   assert.throws(() => identity({ auth_mode: 'apiKey' }))
 })
 test('one persistent owner-scoped file, bounded memory and reset', () => {
@@ -36,7 +39,8 @@ test('one persistent owner-scoped file, bounded memory and reset', () => {
     s.remember({ kind: 'launch', app: 'App Store' })
     s.remember({ kind: 'tap', label: '7' })
     s.remember({ kind: 'tap', label: 'private destination' })
-    s.remember({ kind: 'type', text: 'private text' })
+    const typing = { kind: 'type', text: 'private text' }
+    s.remember(typing)
     s.remember({ kind: 'tap', label: 'Search' })
     s.remember({ kind: 'home' })
     const data = readFileSync(file, 'utf8')
@@ -46,8 +50,8 @@ test('one persistent owner-scoped file, bounded memory and reset', () => {
     const reopened = new Session(file).open('a')
     assert.equal(first.id, reopened.id)
     assert.equal(reopened.context.verified.length, 16)
-    assert.equal(reopened.context.verified.at(-2).label, 'Search')
-    assert.equal(reopened.context.verified.at(-5).label, undefined)
+    assert.equal(reopened.context.verified.at(-2)?.label, 'Search')
+    assert.equal(reopened.context.verified.at(-5)?.label, undefined)
     assert.deepEqual(reopened.context.recentApps, ['App Store'])
     assert.notEqual(new Session(file).open('b').id, first.id)
     s.clear()
@@ -61,13 +65,13 @@ test('one persistent owner-scoped file, bounded memory and reset', () => {
 test('only the native client can forget context', async () => {
   const s = new Session(),
     first = s.open('a')
-  const c = new Control({}, s)
+  const c = new Control(stubDevice({}), s)
   await assert.rejects(c.run('Session.clear'), /Unknown method/)
   assert.equal(s.open('a').id, first.id)
   assert.equal((await c.run('Session.clear', {}, true)).cleared, true)
   assert.notEqual(s.open('a').id, first.id)
 })
-function stream(...events) {
+function stream(...events: unknown[]) {
   const lines = events.map((e) => 'data: ' + JSON.stringify(e) + '\r\n').join('\r\n')
   return new ReadableStream({
     start(c) {

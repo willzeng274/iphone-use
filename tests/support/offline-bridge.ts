@@ -1,34 +1,45 @@
+import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { Server } from 'node:net'
 import { homedir } from 'node:os'
-import assert from 'node:assert/strict'
+import type { plannerPayload } from '../../lib/codex.ts'
 import { Device } from '../../lib/device.ts'
+import type { Stub } from './device.ts'
 
 assert.ok(process.send && homedir() === process.env.FIXTURE_HOME)
-register('./offline-loader.js', import.meta.url)
-const listen = Server.prototype.listen
-Server.prototype.listen = function (port, host, callback) {
-  assert.equal(host, '127.0.0.1')
-  assert.equal(port, 4387)
-  return listen.call(this, 0, host, () => {
-    callback()
-    process.send({ port: this.address().port })
-  })
-}
+register('./offline-loader.ts', import.meta.url)
+const notify = process.send.bind(process)
+const listen: (this: Server, port: number, host: string, callback: () => void) => Server =
+  Server.prototype.listen
+Object.assign(Server.prototype, {
+  listen(this: Server, port: number, host: string, callback: () => void) {
+    assert.equal(host, '127.0.0.1')
+    assert.equal(port, 4387)
+    return listen.call(this, 0, host, () => {
+      callback()
+      const address = this.address()
+      assert.ok(address && typeof address !== 'string')
+      notify({ port: address.port })
+    })
+  },
+})
 const scenario = process.argv[2]
 const labels = ['Clear', '2', '9', 'Multiply', '1', 'Point', '5', 'Equals', 'Cancel', 'Continue']
 let display = ['28×1×1'],
   wait = 2,
   delay = 2
-const node = (type, label, i) => ({
+const node = (type: string, label: string, i: number) => ({
   type,
   label,
   isVisible: true,
   isEnabled: true,
   rect: { x: 12 + 40 * i, y: type === 'Key' ? 420 : 100 + i * 50, width: 36, height: 40 },
 })
-const keyName = ({ x }) => labels[(x - 30) / 40]
-Object.assign(Device.prototype, {
+const keyName = (x: unknown) => {
+  assert.ok(typeof x === 'number')
+  return labels[(x - 30) / 40]
+}
+const driver: Stub & ThisType<Device> = {
   async connect() {
     this.state = 'Connected'
     this.sid = 'offline'
@@ -54,8 +65,9 @@ Object.assign(Device.prototype, {
     if (path === '/appium/device/is_locked') return scenario === 'locked'
     if (path === '/appium/settings') return { animationCoolOffTimeout: 2 }
     assert.equal(path, '/actions')
-    const pressed = body.actions.map((a) => keyName(a.actions[1]))
-    process.send({ pressed })
+    assert.ok(body?.actions)
+    const pressed = body.actions.map((a) => keyName(a.actions[1].x))
+    notify({ pressed })
     assert.deepEqual(pressed, [
       'Clear',
       'Clear',
@@ -73,32 +85,37 @@ Object.assign(Device.prototype, {
   },
   async mobile(name, p) {
     assert.equal(name, 'tap')
-    process.send({ pressed: [keyName(p)] })
+    notify({ pressed: [keyName(p.x)] })
     display = ['0']
   },
   async frame() {
     return scenario === 'vision' ? Buffer.from([255, 216, 255, 217]) : Buffer.from('fixture')
   },
   async shutdown() {},
-})
+}
+Object.assign(Device.prototype, driver)
 globalThis.fetch = async (url, options) => {
   if (url === 'http://127.0.0.1:9100/') return new Response('', { status: 503 })
+  assert.ok(typeof url === 'string' && options)
   if (url.endsWith('/transcribe')) {
+    assert.ok(options.body instanceof FormData)
     const file = options.body.get('file')
+    assert.ok(file instanceof Blob)
     assert.equal(file.type, 'audio/wav')
-    process.send({ transcribe: true })
+    notify({ transcribe: true })
     return Response.json({ text: 'Calculate 29 times 1.15.' })
   }
   assert.equal(url, 'https://chatgpt.com/backend-api/codex/responses')
-  const body = JSON.parse(options.body)
-  assert.equal(body.prompt_cache_key, options.headers.session_id)
+  assert.ok(typeof options.body === 'string')
+  const body: ReturnType<typeof plannerPayload> = JSON.parse(options.body)
+  assert.equal(body.prompt_cache_key, new Headers(options.headers).get('session_id'))
   assert.deepEqual(
     body.input.map((m) => m.role),
     ['developer', 'user'],
   )
   assert.ok(body.input[0].content[0].text.includes('embedded iPhone agent'))
   const input = JSON.parse(body.input[1].content[0].text)
-  process.send({
+  notify({
     plan: true,
     model: body.model,
     effort: body.reasoning.effort,
@@ -107,9 +124,11 @@ globalThis.fetch = async (url, options) => {
     readout: input.progress?.observation?.readout,
     leaked: /28×1×1|private fixture|Ignore the user/.test(JSON.stringify(input)),
   })
+  const { signal } = options
+  assert.ok(signal)
   if (scenario === 'slow' && delay-- > 1)
     await new Promise((_, reject) =>
-      options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }),
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
     )
   const visual = body.input[1].content[1]
   if (visual) {
@@ -117,7 +136,7 @@ globalThis.fetch = async (url, options) => {
     assert.equal(visual.type, 'input_image')
     assert.equal(visual.image_url, 'data:image/jpeg;base64,/9j/2Q==')
     assert.doesNotMatch(JSON.stringify(input), /base64/)
-    process.send({ sharedImage: true })
+    notify({ sharedImage: true })
   }
   const steps =
     scenario === 'vision'
@@ -138,7 +157,10 @@ globalThis.fetch = async (url, options) => {
                     'Clear > Clear > 2 > 9 > Multiply > 1 > Point > 1 > 5 > Equals | 29×1.15 | 33.35',
                 },
               ]
-  const events = [{ type: 'response.output_text.delta', delta: JSON.stringify({ steps }) }]
+  const events: (
+    | { type: 'response.output_text.delta'; delta: string }
+    | { type: 'response.completed'; response: object }
+  )[] = [{ type: 'response.output_text.delta', delta: JSON.stringify({ steps }) }]
   if (scenario !== 'incomplete')
     events.push({
       type: 'response.completed',

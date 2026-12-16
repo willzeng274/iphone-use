@@ -1,6 +1,8 @@
 import type {
   Action,
   ActionInputs,
+  CommandResult,
+  PhoneAPI,
   AppAction,
   Inspection,
   Prefetch,
@@ -234,6 +236,23 @@ export class Control {
     })
   }
 
+  run(
+    method: 'Session.clear',
+    params: CommandParams,
+    fromPanel: true,
+  ): Promise<{ cleared: boolean }>
+  run(method: 'Agent.voice', params: CommandParams, fromPanel: true): Promise<CommandResult>
+  run(
+    method: 'Device.status',
+    params?: undefined,
+    fromPanel?: boolean,
+  ): Promise<ReturnType<Control['status']>>
+  run<M extends Exclude<keyof PhoneAPI, 'Device.status'>>(
+    method: M,
+    params?: PhoneAPI[M]['params'],
+    fromPanel?: boolean,
+  ): Promise<PhoneAPI[M]['result']>
+  run(method: string, params?: CommandParams, fromPanel?: boolean): Promise<object | undefined>
   async run(method: string, params: CommandParams = {}, fromPanel = false) {
     // These messages must remain available while a command owns the phone.
     if (method === 'Device.status') return this.status(fromPanel)

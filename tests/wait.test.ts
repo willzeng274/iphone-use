@@ -1,12 +1,14 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
 import { setTimeout as sleep, setImmediate as tick } from 'node:timers/promises'
 import { Control } from '../lib/control.ts'
-import { validate, decodePlan } from '../lib/intent.ts'
+import { decodePlan, validate } from '../lib/intent.ts'
+import type { TreeNode } from '../lib/types.ts'
 import { waitForTarget } from '../lib/wait.ts'
+import { stubDevice, type MobileCall } from './support/device.ts'
 
 const size = { width: 440, height: 956 }
-const button = (label, extra = {}) => ({
+const button = (label: string, extra = {}) => ({
   type: 'Button',
   label,
   rect: { x: 50, y: 60, width: 100, height: 48 },
@@ -14,20 +16,20 @@ const button = (label, extra = {}) => ({
   isEnabled: true,
   ...extra,
 })
-function fixture(frames) {
-  const calls = []
-  const d = {
+function fixture(frames: TreeNode[][]) {
+  const calls: MobileCall[] = []
+  const d = stubDevice({
     size,
     connect: async () => {},
     cmd: async () => false,
-    active: async () => d.app,
+    active: async (): Promise<string> => d.app,
     app: 'app',
     tree: async () => {
       const children = frames.length > 1 ? frames.shift() : frames[0]
       return { type: 'Application', children }
     },
     mobile: async (name, p) => calls.push([name, p]),
-  }
+  })
   const c = new Control(d)
   return { c, d, calls }
 }
@@ -96,7 +98,7 @@ test('sensitive targets still wait for native confirmation', async () => {
 })
 test('timeout stops the whole instruction even if an in-flight read later finds the target', async () => {
   const { c, d, calls } = fixture([[]])
-  let release,
+  let release!: (value: TreeNode) => void,
     turns = 0
   d.tree = () =>
     new Promise((resolve) => {
@@ -123,7 +125,7 @@ test('stop or spoken interruption cancels a wait and subsequent actions', async 
     assert.equal(c.phase, 'Waiting')
     if (steer) c.steer()
     else c.stop()
-    await assert.rejects(task, (e) => e.stopped === !steer)
+    await assert.rejects(task, (e) => e instanceof Error && 'stopped' in e && e.stopped === !steer)
     assert.deepEqual(calls, [])
     assert.equal((await c.run('Accessibility.waitFor', { label: 'Search' })).verified, true)
   }
@@ -144,6 +146,7 @@ test('local polling never overlaps reads or clicks a stale offscreen control', a
         reading = false
         return {
           app: 'app',
+          fingerprint: 'wait',
           nodes: [
             {
               ...button('Search'),

@@ -1,33 +1,41 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
 import { setImmediate as tick } from 'node:timers/promises'
-import { Control } from '../lib/control.ts'
 import { flatten, target } from '../lib/actions.ts'
-import { validate, opposite } from '../lib/intent.ts'
-import { Device } from '../lib/device.ts'
 import { model, serviceTier } from '../lib/codex.ts'
+import { Control } from '../lib/control.ts'
+import { Device } from '../lib/device.ts'
+import { opposite, validate } from '../lib/intent.ts'
+import { needsReview } from '../lib/review.ts'
+import type { SafariRequest } from '../lib/safari.ts'
 import { transcribe } from '../lib/speech.ts'
+import { replaceDeviceMethods } from './support/device.ts'
 
 function setup() {
-  const d = new Device()
+  const d = Object.assign(new Device(), {
+    foreground: 'com.apple.calculator',
+    label: 'Test',
+    calls: [] as string[],
+  })
   d.connect = async () => {}
-  d.cmd = async () => false
+  replaceDeviceMethods(d, { cmd: async () => false })
   d.active = async () => d.foreground
-  d.foreground = 'com.apple.calculator'
-  d.label = 'Test'
   d.tree = async () => ({
     type: 'Application',
     isVisible: true,
     isEnabled: true,
     label: d.label,
-    rect: d.size,
+    rect: { x: 0, y: 0, ...d.size },
   })
-  d.calls = []
-  d.mobile = async (name, args) => {
-    d.calls.push(name)
-    if (name === 'activateApp') d.foreground = args.bundleId
-    else d.label = 'Changed'
-  }
+  replaceDeviceMethods(d, {
+    mobile: async (name, args) => {
+      d.calls.push(name)
+      if (name === 'activateApp') {
+        assert.equal(typeof args.bundleId, 'string')
+        d.foreground = String(args.bundleId)
+      } else d.label = 'Changed'
+    },
+  })
   return { d, c: new Control(d) }
 }
 test('Sol Fast is pinned', () => {
@@ -91,6 +99,7 @@ test('review fails if the screen changed, cannot be replayed', async () => {
   d.label = 'Payment method'
   const pending = c.run('Input.drag', { fromX: 22, fromY: 88, toX: 22, toY: 55 })
   await tick()
+  assert.ok(c.review)
   const id = c.review.id
   d.label = 'Different'
   c.confirm({ id, allow: true })
@@ -105,7 +114,7 @@ test('real screen bounds checked before acting', async () => {
 })
 test('locked devices refuse actions and captures', async () => {
   const { d, c } = setup()
-  d.cmd = async () => true
+  replaceDeviceMethods(d, { cmd: async () => true })
   await assert.rejects(c.run('Device.home'), /Unlock/)
   await assert.rejects(c.run('Screen.capture'), /Unlock/)
   assert.deepEqual(d.calls, [])
@@ -123,7 +132,7 @@ test('Safari inspection failure leaves the native driver untouched', async () =>
   const d = new Device()
   d.sid = 'native-session'
   d.contexts = async () => ['WEBVIEW_1']
-  d.cmd = async () => assert.fail('Native context should never switch')
+  replaceDeviceMethods(d, { cmd: async () => assert.fail('Native context should never switch') })
   await assert.rejects(
     d.dom('WEBVIEW_1', undefined, async () => {
       throw Error('stalled')
@@ -132,14 +141,14 @@ test('Safari inspection failure leaves the native driver untouched', async () =>
   )
   assert.equal(d.sid, 'native-session')
 })
-import { needsReview } from '../lib/review.ts'
+
 test('routine navigation and typing skip review, even from agents', () => {
   for (const a of [
     { kind: 'type', text: 'Maps' },
     { kind: 'scroll', direction: 'down' },
     { kind: 'launch', app: 'Maps' },
     { kind: 'drag', fromX: 10, fromY: 100, toX: 10, toY: 60 },
-  ]) {
+  ] as const) {
     assert.equal(needsReview({ a, nodes: [], app: 'com.apple.AppStore' }), false)
   }
 })
@@ -238,7 +247,7 @@ test('ordinary Allow buttons run directly, including a system alert with a notif
   }
   d.tree = async () =>
     d.calls.length
-      ? { type: 'Application', isVisible: true, rect: d.size, label: 'Weather' }
+      ? { type: 'Application', isVisible: true, rect: { x: 0, y: 0, ...d.size }, label: 'Weather' }
       : alert
   c.repl.model = async () => [{ kind: 'tap', label: 'Allow' }]
   c.approve = () => assert.fail('Unexpected extra confirmation')
@@ -249,7 +258,7 @@ test('ordinary Allow buttons run directly, including a system alert with a notif
 test('permission review is based on the actual grant and target', () => {
   const rect = { x: 0, y: 10, width: 220, height: 50 },
     point = { x: 20, y: 25 }
-  function review(prompt, label = 'Allow', requested = label) {
+  function review(prompt: string, label = 'Allow', requested = label) {
     return needsReview({
       a: { kind: 'tap', label: requested },
       nodes: [
@@ -280,21 +289,27 @@ test('Safari selects exact origins and rejects stale snapshots', async () => {
   const d = new Device(),
     origin = 'https://example.org'
   d.active = async () => 'com.apple.mobilesafari'
-  const tab = (id, url) => ({ bundleId: 'com.apple.mobilesafari', id: 'WEBVIEW_' + id, url })
+  const tab = (id: number, url: string) => ({
+    bundleId: 'com.apple.mobilesafari',
+    id: 'WEBVIEW_' + id,
+    url,
+  })
   const tabs = [
     tab(1, origin + '.invalid'),
     tab(2, origin + '/test'),
     tab(3, 'about:blank'),
     tab(4, 'invalid'),
   ]
-  d.mobile = async () => tabs
-  const attempts = []
-  const inspect = async ({ origin, ids }) => {
+  replaceDeviceMethods(d, { mobile: async () => tabs })
+  const attempts: string[][] = []
+  const page = { title: '', text: '', controls: [], origin }
+  const inspect = async ({ origin, ids }: SafariRequest) => {
     attempts.push(ids)
-    return { origin }
+    assert.equal(origin, page.origin)
+    return page
   }
   assert.deepEqual(await d.contexts(origin), ['WEBVIEW_2'])
-  assert.deepEqual(await d.dom(undefined, origin, inspect), { origin })
+  assert.deepEqual(await d.dom(undefined, origin, inspect), page)
   await assert.rejects(d.dom('WEBVIEW_1', origin, inspect), /unavailable/)
   await assert.rejects(d.contexts(origin + '/test'), /exact/)
   tabs.push(tab(5, origin))
@@ -302,13 +317,14 @@ test('Safari selects exact origins and rejects stale snapshots', async () => {
   await d.dom('WEBVIEW_2', origin, inspect)
   assert.deepEqual(attempts, [['WEBVIEW_2'], ['WEBVIEW_5', 'WEBVIEW_2'], ['WEBVIEW_2']])
   await assert.rejects(
-    d.dom('WEBVIEW_5', origin, async () => ({ origin: 'https://elsewhere.invalid' })),
+    d.dom('WEBVIEW_5', origin, async () => ({ ...page, origin: 'https://elsewhere.invalid' })),
     /foreground/,
   )
   await assert.rejects(
     d.dom('WEBVIEW_5', origin, async () => {
       d.active = async () => 'other'
-      return { origin }
+      assert.equal(origin, page.origin)
+      return page
     }),
     /no longer open/,
   )

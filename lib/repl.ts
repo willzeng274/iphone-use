@@ -21,7 +21,11 @@ interface LoopOptions {
   signal: AbortSignal
   phase: Phase
   read: () => Screen | Promise<Screen>
-  execute: (action: Action, confirmation?: string, bindings?: Bindings) => Promise<ActionResult>
+  execute: (
+    action: Action,
+    confirmation?: string,
+    bindings?: Bindings,
+  ) => Promise<Pick<ActionResult, 'verified'>>
   interrupted?: AppAction
   initial?: Screen
   look?: () => Promise<Screen>
@@ -188,8 +192,12 @@ const canRecover = (action: Action) =>
   ['tapSequence', 'tap', 'longPress', 'doubleTap', 'move', 'moveIcon'].includes(action.kind)
 export class PhoneREPL {
   memory: Session
-  model: typeof plan
-  constructor(memory: Session, model = plan) {
+  model: (
+    instruction: string,
+    signal: AbortSignal,
+    options: NonNullable<Parameters<typeof plan>[2]>,
+  ) => ReturnType<typeof plan>
+  constructor(memory: Session, model: PhoneREPL['model'] = plan) {
     this.memory = memory
     this.model = model
   }

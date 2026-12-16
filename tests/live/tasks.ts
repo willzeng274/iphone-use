@@ -1,19 +1,26 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { call } from '../../examples/client.ts'
+import type { DeviceStatus, Snapshot } from '../../lib/types.ts'
+
 // Explicit groups only. Uses the running Mac app's agent, then reads the
 // phone independently. Do not print the screen, transcript or typed text.
-import { call } from '../../examples/client.ts'
-import { setTimeout as sleep } from 'node:timers/promises'
 
 const snapshot = () => call('Accessibility.snapshot')
 const status = () => call('Device.status')
-const inApp = (s, id) => s.app.toLowerCase() === 'com.apple.' + id.toLowerCase()
-const has = (s, re, type) => s.nodes.some((n) => (!type || type === n.type) && re.test(n.label))
-const tab = (s, name) =>
-  s.nodes.some((n) => n.label === name && (n.value === '1' || /selected/i.test(n.value)))
-const page = (s) =>
+const inApp = (s: Snapshot, id: string) => s.app.toLowerCase() === 'com.apple.' + id.toLowerCase()
+const has = (s: Snapshot, re: RegExp, type?: string) =>
+  s.nodes.some((n) => (!type || type === n.type) && re.test(n.label ?? ''))
+const tab = (s: Snapshot, name: string) =>
+  s.nodes.some((n) => n.label === name && (n.value === '1' || /selected/i.test(n.value ?? '')))
+const page = (s: Snapshot) =>
   Number(s.nodes.find((n) => n.type === 'PageIndicator')?.value?.match(/\d+/)?.[0])
-const kap = (s) => inApp(s, 'springboard') && has(s, /^Kap$/, 'Icon')
+const kap = (s: Snapshot) => inApp(s, 'springboard') && has(s, /^Kap$/, 'Icon')
 
-async function trial(name, text, verify) {
+async function trial(
+  name: string,
+  text: string,
+  verify: (screen: Snapshot, device: DeviceStatus) => boolean,
+) {
   const before = await status()
   if (before.busy || before.locked || before.connection !== 'Connected')
     throw Error('Phone unavailable')
@@ -130,7 +137,7 @@ const groups = {
       (s) =>
         inApp(s, 'mobilesafari') &&
         has(s, /^Example Domain$/i) &&
-        s.nodes.some((n) => n.type === 'TextField' && /\bexample\.org\b/i.test(n.value)) &&
+        s.nodes.some((n) => n.type === 'TextField' && /\bexample\.org\b/i.test(n.value ?? '')) &&
         !s.nodes.some((n) => n.type === 'Keyboard'),
     )
   },
@@ -162,8 +169,11 @@ const groups = {
     )
   },
 }
+function isGroup(name: string): name is keyof typeof groups {
+  return Object.hasOwn(groups, name)
+}
 const [flag, ...names] = process.argv.slice(2)
-if (flag !== '--run-on-phone' || !names.length || names.some((n) => !Object.hasOwn(groups, n))) {
+if (flag !== '--run-on-phone' || !names.length || !names.every(isGroup)) {
   console.error('Use --run-on-phone followed by one or more of', Object.keys(groups).join(', '))
   process.exitCode = 1
 } else {

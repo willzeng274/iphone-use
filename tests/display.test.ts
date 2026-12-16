@@ -1,11 +1,13 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
 import { Control } from '../lib/control.ts'
-import { observation } from '../lib/repl.ts'
-import { decodePlan } from '../lib/intent.ts'
 import { displayState, matchesReadout } from '../lib/display.ts'
+import { decodePlan } from '../lib/intent.ts'
+import { observation } from '../lib/repl.ts'
+import { stubDevice } from './support/device.ts'
+
 const app = 'com.apple.calculator'
-const rect = (x, y) => ({ x, y, width: 50, height: 44 })
+const rect = (x: number, y: number) => ({ x, y, width: 50, height: 44 })
 const keys = ['Clear', '2', '9', 'Multiply', '1', 'Point', '5', 'Equals'].map((label, i) => ({
   type: 'Key',
   rect: rect(i * 52, 400),
@@ -14,7 +16,7 @@ const keys = ['Clear', '2', '9', 'Multiply', '1', 'Point', '5', 'Equals'].map((l
   isVisible: true,
   label,
 }))
-const display = (...rows) => [
+const display = (...rows: string[]) => [
   ...keys,
   ...rows.map((value, i) => ({
     type: 'StaticText',
@@ -42,7 +44,10 @@ test('local full-display checks reject incorrect input, missing decimals, wrong 
 test('planner gets the readout state without the original digits or result', () => {
   assert.equal(displayState(display('0')), 'zero')
   assert.equal(displayState(display('28×1×1')), 'existing input')
-  const info = observation({ app, nodes: display('12345+1', '12346') }, 'Calculate something')
+  const info = observation(
+    { fingerprint: 'display', app, nodes: display('12345+1', '12346') },
+    'Calculate something',
+  )
   assert.equal(info.readout, 'expression and result')
   assert.doesNotMatch(JSON.stringify(info), /12345|12346/)
 })
@@ -50,7 +55,7 @@ test('bulk tool resolves repeated observed labels and checks the answer before r
   for (const correct of [false, true]) {
     const input = display('28×1×1')
     let dispatches = 0
-    const d = {
+    const d = stubDevice({
       size: { width: 440, height: 956 },
       connect: async () => {},
       active: async () => app,
@@ -63,15 +68,16 @@ test('bulk tool resolves repeated observed labels and checks the answer before r
       }),
       cmd: async (name, p) => {
         if (name === '/actions') {
+          assert.ok(p?.actions)
           assert.equal(p.actions.length, 10)
           assert.equal(p.actions[0].actions[1].x, p.actions[1].actions[1].x)
           dispatches++
         }
         return false
       },
-    }
+    })
     const c = new Control(d)
-    c.repl.model = async (text, s, { progress }) =>
+    c.repl.model = async (text, _s, { progress }) =>
       !progress
         ? [{ kind: 'observe' }]
         : decodePlan(
@@ -85,7 +91,7 @@ test('bulk tool resolves repeated observed labels and checks the answer before r
               ],
             },
             text,
-            progress.observation.visible,
+            progress.observation!.visible,
           )
     const result = await c.run('Agent.run', { text: 'Calculate 29 times 1.15' })
     assert.equal(result.verified, correct)
@@ -94,7 +100,7 @@ test('bulk tool resolves repeated observed labels and checks the answer before r
   }
 })
 test('unknown keys and malformed expectations cannot be sent', () => {
-  const { visible } = observation({ app, nodes: display('0') }, 'calculate')
+  const { visible } = observation({ fingerprint: 'display', app, nodes: display('0') }, 'calculate')
   for (const target of ['2 > Unknown', '2 > 9 | unsafe', '2 > 9 | 29 | 29 | 29']) {
     assert.throws(() =>
       decodePlan({ steps: [{ action: 'tapSequence', target }] }, 'calculate', visible),

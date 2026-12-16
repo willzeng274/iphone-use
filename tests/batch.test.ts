@@ -1,11 +1,12 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
+import { dispatchKeys, keyPaths } from '../lib/batch.ts'
 import { Control } from '../lib/control.ts'
 import { decodePlan } from '../lib/intent.ts'
-import { keyPaths } from '../lib/batch.ts'
-import { voiceInput } from './support/voice.js'
+import { replaceDeviceMethods, stubDevice, type KeyPaths } from './support/device.ts'
+import { voiceInput } from './support/voice.ts'
 
-const key = (label, x, type = 'Key') => ({
+const key = (label: string, x: number, type = 'Key') => ({
   type,
   label,
   isEnabled: true,
@@ -13,9 +14,9 @@ const key = (label, x, type = 'Key') => ({
   rect: { x, y: 200, width: 60, height: 60 },
 })
 function rig() {
-  const actions = [],
+  const actions: KeyPaths[] = [],
     keys = [key('1', 10), key('Point', 90), key('5', 170)]
-  const d = {
+  const d = stubDevice({
     sid: 'test',
     size: { width: 440, height: 956 },
     connect: async () => {},
@@ -25,23 +26,24 @@ function rig() {
     }),
     cmd: async (name, p) => {
       if (name === '/actions') {
+        assert.ok(p?.actions)
         actions.push(p.actions)
         return
       }
       return false
     },
-  }
+  })
   const c = new Control(d)
   c.drafts.finish = async () => 'One point five'
-  c.repl.model = async (text, s, { progress }) => {
+  c.repl.model = async (text, _s, { progress }) => {
     assert.doesNotMatch(JSON.stringify(progress), /StaticText/)
     return decodePlan(
       {
         steps: [
           {
             action: 'tapSequence',
-            target: progress.observation.visible
-              .slice(0, 3)
+            target: progress!
+              .observation!.visible.slice(0, 3)
               .map((n) => n.ref)
               .join(' '),
           },
@@ -73,7 +75,7 @@ test('repeated presses get independent, non-overlapping touch paths', () => {
     { x: 15, y: 50 },
   ])
   assert.notEqual(p[0].id, p[1].id)
-  assert.ok(p[1].actions[0].duration > p[0].actions[3].duration)
+  assert.ok(p[1].actions[0].duration! > p[0].actions[3].duration!)
 })
 test('no mixed-screen, unbound, raw-coordinate or confirmation batches', async () => {
   for (const target of ['@c0_1', '7,9', '@c0_2 @center', Array(13).fill('@c0_4').join(' ')]) {
@@ -100,22 +102,24 @@ test('no mixed-screen, unbound, raw-coordinate or confirmation batches', async (
 })
 test('do not repeat a batch when a driver fails after dispatch', async () => {
   const { c, d, actions } = rig()
-  const cmd = d.cmd
-  d.cmd = async (n, p) => {
-    const v = await cmd(n, p)
-    if (n === '/actions') throw Error('disconnected')
-    return v
-  }
+  const cmd = d.cmd.bind(d)
+  replaceDeviceMethods(d, {
+    cmd: async (n, p) => {
+      const v = await cmd(n, p)
+      if (n === '/actions') throw Error('disconnected')
+      return v
+    },
+  })
   await assert.rejects(c.run('Agent.voice', voiceInput(), true), /disconnected/)
   assert.equal(actions.length, 1)
 })
-import { dispatchKeys } from '../lib/batch.ts'
+
 test('restore the driver setting after a failed batch and after a stop before dispatch', async () => {
   for (const stop of [false, true]) {
     const controller = new AbortController(),
-      changes = []
+      changes: number[] = []
     let attempts = 0
-    const d = {
+    const d = stubDevice({
       sid: 'test',
       cmd: async (path, p) => {
         if (path === '/actions') {
@@ -123,10 +127,11 @@ test('restore the driver setting after a failed batch and after a stop before di
           throw Error('Driver failure')
         }
         if (!p) return { animationCoolOffTimeout: 2 }
+        assert.ok(p.settings)
         changes.push(p.settings.animationCoolOffTimeout)
         if (stop) controller.abort()
       },
-    }
+    })
     await assert.rejects(
       dispatchKeys(
         d,
@@ -147,6 +152,7 @@ test('a fresh expression can use two reset presses followed by ten keys', () => 
     { steps: [{ action: 'tapSequence', target: refs.join(' ') + ' | 11.25+2.5 | 13.75' }] },
     'test',
   )
+  assert.equal(step.kind, 'tapSequence')
   assert.equal(step.refs.length, 12)
   assert.deepEqual(step.expected, ['11.25+2.5', '13.75'])
 })

@@ -9,7 +9,7 @@ const stubs = new Map([
     "export const authorization=async()=>({owner:'fixture',headers:{}})",
   ],
 ])
-export async function load(url, ctx, next) {
-  if (stubs.has(url)) return { format: 'module', source: stubs.get(url), shortCircuit: true }
+export const load: import('node:module').LoadHook = async (url, ctx, next) => {
+  if (stubs.has(url)) return { format: 'module', source: stubs.get(url)!, shortCircuit: true }
   return next(url, ctx)
 }

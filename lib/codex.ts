@@ -232,9 +232,10 @@ export function plannerPayload(
   image?: string,
 ) {
   const history = request.source === 'agent' ? {} : context
-  const content: (
-    { type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }
-  )[] = [{ type: 'input_text', text: JSON.stringify({ context: history, ...request }) }]
+  const content: [
+    { type: 'input_text'; text: string },
+    ...{ type: 'input_image'; image_url: string }[],
+  ] = [{ type: 'input_text', text: JSON.stringify({ context: history, ...request }) }]
   if (image) {
     check(
       request.canLook && ['typed', 'dictation'].includes(request.source),
@@ -253,7 +254,7 @@ export function plannerPayload(
     input: [
       { role: 'developer', content: [{ type: 'input_text', text: instructions }] },
       { role: 'user', content },
-    ],
+    ] as const,
     text: { format: { type: 'json_schema', name: 'iphone_plan', strict: true, schema } },
   }
 }

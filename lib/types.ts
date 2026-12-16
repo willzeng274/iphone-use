@@ -104,7 +104,7 @@ export interface Progress {
   interrupted?: AppAction
   done?: Action[]
   missing?: Action
-  observation?: { visible: VisibleControl[] }
+  observation?: ReturnType<typeof import('./repl.ts').observation>
 }
 export interface PlannerRequest {
   source: Source

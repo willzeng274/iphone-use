@@ -1,21 +1,23 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
 import { setImmediate as tick } from 'node:timers/promises'
-import { Preview } from '../lib/preview.ts'
 import { Control } from '../lib/control.ts'
+import { swipe } from '../lib/gestures.ts'
+import { Preview } from '../lib/preview.ts'
+import { replaceDeviceMethods, stubDevice } from './support/device.ts'
 
 function setup() {
   let now = 10000
-  const writers = [],
-    frames = []
-  const d = {
+  const writers: ReadableStreamDefaultController<Uint8Array>[] = [],
+    frames: [string, number][] = []
+  const d = stubDevice({
     sid: '1',
     state: 'Connected',
     locked: false,
     cmd: async () => false,
     connect: async () => {},
     frame: async () => Buffer.from([9]),
-  }
+  })
   const c = new Control(d)
   const video = new Preview(
     c,
@@ -34,9 +36,9 @@ function setup() {
     () => now,
   )
   c.afterAction = (type) => video.afterAction(type)
-  return { c, d, frames, video, writers, advance: (ms) => (now += ms) }
+  return { c, d, frames, video, writers, advance: (ms: number) => (now += ms) }
 }
-const jpeg = (n) =>
+const jpeg = (n: number) =>
   Buffer.concat([
     Buffer.from('--BoundaryString\r\nContent-type: image/jpeg\r\nContent-Length: 5\r\n\r\n'),
     Buffer.from([255, 216, n, 255, 217]),
@@ -55,19 +57,22 @@ test('fragmented MJPEG frames render newest, a scroll refresh fences late images
   d.tree = async () => ({
     type: 'Application',
     isVisible: true,
-    rect: { width: 440, height: 956 },
+    rect: { x: 0, y: 0, width: 440, height: 956 },
     label: 'App Store',
   })
   let swipes = 0
   d.size = { width: 440, height: 956 }
-  d.cmd = async (path, p) => {
-    if (path === '/appium/device/is_locked') return false
-    assert.equal(path, '/actions')
-    const points = p.actions[0].actions
-    assert.ok(points[0].y > points[3].y)
-    assert.equal(points.at(-1).type, 'pointerUp')
-    swipes++
-  }
+  replaceDeviceMethods(d, {
+    cmd: async (path, p) => {
+      if (path === '/appium/device/is_locked') return false
+      assert.equal(path, '/actions')
+      assert.ok(p?.actions)
+      const points = p.actions[0].actions
+      assert.ok(points[0].y! > points[3].y!)
+      assert.equal(points.at(-1)?.type, 'pointerUp')
+      swipes++
+    },
+  })
   // Unchanged accessibility labels must not suppress the visual refresh.
   const result = await c.run('Input.scroll', { direction: 'down' }, true)
   assert.equal(result.verified, false)
@@ -101,8 +106,8 @@ test('stalled stream reconnects without a second action, lock suppresses a delay
   assert.equal(frames.length, 1)
   assert.equal(video.status().streaming, false)
 })
-import { swipe } from '../lib/gestures.ts'
-test('touch scrolls stay within the screen, in both orientations and along both axes', () => {
+
+test('touch scrolls stay within the screen, in both orientations and along both axes', async () => {
   for (const size of [
     { width: 440, height: 956 },
     { width: 956, height: 440 },
@@ -112,19 +117,25 @@ test('touch scrolls stay within the screen, in both orientations and along both 
       ['down', 0, 1],
       ['left', -1, 0],
       ['right', 1, 0],
-    ]) {
-      swipe(
-        {
+    ] as const) {
+      await swipe(
+        stubDevice({
           size,
-          cmd: (path, p) => {
-            const moves = p.actions[0].actions.filter((a) => a.type === 'pointerMove')
-            assert.equal(Math.sign(moves.at(-1).x - moves[0].x), dx)
-            assert.equal(Math.sign(moves.at(-1).y - moves[0].y), dy)
+          cmd: async (_path, p) => {
+            assert.ok(p?.actions)
+            const moves = p.actions[0].actions
+              .filter((a) => a.type === 'pointerMove')
+              .map(({ x, y }) => {
+                assert.ok(x !== undefined && y !== undefined)
+                return { x, y }
+              })
+            assert.equal(Math.sign(moves.at(-1)!.x - moves[0].x), dx)
+            assert.equal(Math.sign(moves.at(-1)!.y - moves[0].y), dy)
             assert.ok(
               moves.every(({ x, y }) => x > 0 && y > 0 && x < size.width && y < size.height),
             )
           },
-        },
+        }),
         dir,
       )
     }

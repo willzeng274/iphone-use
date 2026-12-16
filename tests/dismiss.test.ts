@@ -1,13 +1,14 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'node:test'
 import { Control } from '../lib/control.ts'
 import { decodePlan } from '../lib/intent.ts'
-import { voiceInput } from './support/voice.js'
+import { stubDevice, type MobileCall } from './support/device.ts'
+import { voiceInput } from './support/voice.ts'
 
-function fixture(title, secure = false) {
-  const calls = []
+function fixture(title: string, secure = false) {
+  const calls: MobileCall[] = []
   const rect = { x: 0, y: 0, width: 440, height: 800 }
-  const button = (label, y) => ({
+  const button = (label: string, y: number) => ({
     type: 'Button',
     label,
     isEnabled: true,
@@ -16,7 +17,7 @@ function fixture(title, secure = false) {
   })
   const children = [button('Not Now', 100), button('Continue', 160)]
   if (secure) children.push({ ...button('Secret', 240), type: 'SecureTextField' })
-  const d = {
+  const d = stubDevice({
     size: rect,
     connect: async () => {},
     cmd: async () => false,
@@ -30,7 +31,7 @@ function fixture(title, secure = false) {
       children: calls.length ? [] : children,
     }),
     mobile: async (name, p) => calls.push([name, p]),
-  }
+  })
   const c = new Control(d)
   c.approve = () => assert.fail('Unexpected confirmation')
   c.drafts.finish = async () => 'Not now.'
@@ -47,7 +48,7 @@ test('dismissal works on secure screens by name, wait and manual click', async (
     ['Input.tap', { label: 'Not Now' }],
     ['Input.tapWhenVisible', { label: 'Not Now' }],
     ['Input.tap', { x: 80, y: 120 }],
-  ]) {
+  ] as const) {
     const { c, calls } = fixture('Apple Account', true)
     assert.ok((await c.run(method, params, true)).verified)
     assert.deepEqual(calls, [['tap', { x: 80, y: 120 }]])

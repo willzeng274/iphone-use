@@ -5,8 +5,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { panel } from '../support/panel.js'
 import { call } from '../../examples/client.ts'
+import { panel } from '../support/panel.ts'
 
 const cases = [
   [
@@ -49,22 +49,24 @@ const cases = [
     '29×1.15',
     '33.35',
   ],
-]
+] as const
 const bundle = '/Applications/iphone-use.app/Contents/Resources'
 const now = () => Math.round(performance.now())
-const clean = (s) => s.replace(/[\s\u200e\u200f\u2066-\u2069]/gu, '')
-function requireTrue(ok, message) {
+const clean = (s: string) => s.replace(/[\s\u200e\u200f\u2066-\u2069]/gu, '')
+function requireTrue(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message)
 }
 async function read() {
   const { app, nodes } = await call('Accessibility.snapshot')
   requireTrue(app === 'com.apple.calculator', 'Calculator is no longer active')
-  const screen = nodes.filter((n) => n.type === 'StaticText').sort((a, b) => a.rect.y - b.rect.y)
-  const rows = screen.map((n) => clean(n.value || n.label))
+  const screen = nodes
+    .filter((n) => n.type === 'StaticText')
+    .sort((a, b) => (a.rect?.y ?? 0) - (b.rect?.y ?? 0))
+  const rows = screen.map((n) => clean(n.value || n.label || ''))
   requireTrue(rows.length && rows.every((s) => /^[0-9.,×÷+−=()%-]+$/.test(s)), 'Unexpected display')
   return { rows, keys: nodes.filter((n) => n.type === 'Key' && n.enabled).map((n) => n.label) }
 }
-async function setup(orientation, mode) {
+async function setup(orientation: 'landscape' | 'portrait', mode: (typeof cases)[number][2]) {
   const s = await call('Device.status')
   requireTrue(!s.busy && !s.locked, 'Device unavailable')
   await read()
@@ -158,7 +160,8 @@ async function main() {
       const ticket = i + 1,
         frames = b.frames,
         base = b.events.length
-      const audio = (kind) => readFileSync(names[i] + '-' + kind + '.wav').toString('base64')
+      const audio = (kind: 'draft' | 'full') =>
+        readFileSync(names[i] + '-' + kind + '.wav').toString('base64')
       const start = now()
       await sleep(240)
       b.send('Voice.preview', { ticket, wav: audio('draft') })

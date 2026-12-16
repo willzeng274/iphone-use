@@ -1,24 +1,26 @@
-// Run explicitly on an unlocked phone. Only test a horizontal move into
-// an adjacent empty slot. Never print the other icons, user data or audio.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { panel } from '../support/panel.js'
 import { call } from '../../examples/client.ts'
+import type { Rect, ScreenNode } from '../../lib/types.ts'
+import { panel } from '../support/panel.ts'
+
+// Run explicitly on an unlocked phone. Only test a horizontal move into
+// an adjacent empty slot. Never print the other icons, user data or audio.
 
 const bundle = '/Applications/iphone-use.app/Contents/Resources'
 const now = () => Math.round(performance.now())
 
-const requireTrue = (ok, message) => {
+function requireTrue(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message)
 }
 async function layout() {
   const { app, nodes } = await call('Accessibility.snapshot')
   requireTrue(app === 'com.apple.springboard', 'Open the Home Screen first')
   const icons = nodes
-    .filter((n) => n.type === 'Icon' && n.rect)
+    .filter((n): n is ScreenNode & { rect: Rect } => n.type === 'Icon' && !!n.rect)
     .map(({ label, rect: r }) => ({
       label,
       x: Math.round(r.x + r.width / 2),
@@ -26,7 +28,7 @@ async function layout() {
       w: r.width,
       h: r.height,
     }))
-  const runner = icons.filter((n) => /^Kap$/i.test(n.label))
+  const runner = icons.filter((n) => /^Kap$/i.test(n.label ?? ''))
   requireTrue(runner.length === 1, 'Show the page with the single Kap icon')
   return {
     runner: runner[0],
@@ -34,7 +36,8 @@ async function layout() {
     editing: nodes.some((n) => n.type === 'Button' && n.label === 'Done'),
   }
 }
-function unchanged(a, b) {
+type Layout = Awaited<ReturnType<typeof layout>>
+function unchanged(a: Layout, b: Layout) {
   return (
     a.others.length === b.others.length &&
     a.others.every((i) =>
@@ -99,7 +102,8 @@ async function main() {
         !before.others.some((i) => Math.abs(i.x - next) <= i.w / 2 && Math.abs(i.y - y) <= i.h / 2),
       'No adjacent empty slot or already editing',
     )
-    const audio = (kind) => readFileSync(name + '-' + kind + '.wav').toString('base64')
+    const audio = (kind: 'draft' | 'full') =>
+      readFileSync(name + '-' + kind + '.wav').toString('base64')
     const start = now(),
       frames = b.frames
     await sleep(240)

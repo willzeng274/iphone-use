@@ -77,6 +77,14 @@ export interface CommandResult {
   transcript?: string
   screenAnswer?: string
 }
+export interface PlannerStatus {
+  model: string
+  requestedTier: string
+  dictationMs?: number
+  planMs?: number
+  cache?: { inputTokens: number | null; cachedTokens: number | null; writeTokens: number | null }
+  lastRun?: { turns: number; images: number; phases: Record<string, number>; totalMs: number }
+}
 export interface DeviceStatus {
   connection: string
   locked: boolean
@@ -110,7 +118,7 @@ export interface ActionInputs {
 }
 type Request<Params, Result> = { params: Params; result: Result }
 export type PhoneAPI = { [K in keyof ActionInputs]: Request<ActionInputs[K], CommandResult> } & {
-  'Device.status': Request<undefined, DeviceStatus>
+  'Device.status': Request<undefined, DeviceStatus & { planner: PlannerStatus }>
   'Control.stop': Request<undefined, { stopped: boolean }>
   'Accessibility.snapshot': Request<Inspection | undefined, Snapshot>
   'Screen.capture': Request<undefined, { data: string; size: Size }>

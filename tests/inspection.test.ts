@@ -1,14 +1,18 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
+import { plannerPayload } from '../lib/codex.ts'
+import { Control } from '../lib/control.ts'
 import { decodeInspection, pageSnapshot } from '../lib/inspection.ts'
 import { decodePlan } from '../lib/intent.ts'
 import { PhoneREPL, observation } from '../lib/repl.ts'
-import { Control } from '../lib/control.ts'
+import { Session } from '../lib/session.ts'
 import { captureForLook } from '../lib/vision.ts'
-import { plannerPayload } from '../lib/codex.ts'
+import { replaceDeviceMethods, stubDevice } from './support/device.ts'
+
 const viewport = { width: 440, height: 956 },
   signal = new AbortController().signal
 const fixture = {
+  fingerprint: 'inspection',
   app: 'test',
   viewport,
   nodes: Array.from({ length: 80 }, (_, i) => ({
@@ -29,6 +33,7 @@ test('compact default, filtered paging and private control refs', () => {
     { steps: [{ action: 'observe', target: 'region=bottom types=Button limit=5 offset=2' }] },
     'select',
   )
+  assert.equal(step.kind, 'observe')
   const bindings = new Map()
   const results = observation(fixture, 'select', bindings, 3, step.options)
   assert.equal(results.nextOffset, 7)
@@ -56,12 +61,12 @@ test('raw snapshot backward compatible with optional local filters', () => {
     offset: 2,
     limit: 5,
   })
-  assert.equal(page.nodes[0].rect.y, 530)
+  assert.equal(page.nodes[0].rect?.y, 530)
   assert.equal(page.total, 16)
   assert.equal(page.nextOffset, 7)
 })
 const options = {
-  source: 'typed',
+  source: 'typed' as const,
   signal,
   phase() {},
   read: async () => fixture,
@@ -71,7 +76,7 @@ const options = {
 const image = 'data:image/jpeg;base64,/9j/2Q=='
 test('visual answer requires a single fresh native image and sends no frame in history', async () => {
   let calls = 0
-  const r = new PhoneREPL(null, async (t, s, p) => {
+  const r = new PhoneREPL(new Session(), async (_t, _s, p) => {
     assert.doesNotMatch(JSON.stringify(p.progress), /base64|private title/)
     if (calls++ === 0) {
       assert.equal(p.image, undefined)
@@ -85,7 +90,7 @@ test('visual answer requires a single fresh native image and sends no frame in h
     'Green',
   )
   assert.equal(calls, 2)
-  const answer = new PhoneREPL(null, async () => [{ kind: 'answer', text: 'Guess' }])
+  const answer = new PhoneREPL(new Session(), async () => [{ kind: 'answer', text: 'Guess' }])
   await assert.rejects(answer.evaluate('Color?', options), /fresh image/)
 })
 test('images expire after a turn, repeated look and remote image requests fail closed', async () => {
@@ -94,27 +99,41 @@ test('images expire after a turn, repeated look and remote image requests fail c
     frames++
     return { ...fixture, image }
   }
-  const r = new PhoneREPL(null, async () => [{ kind: 'look' }])
+  const r = new PhoneREPL(new Session(), async () => [{ kind: 'look' }])
   await assert.rejects(r.evaluate('Check', options), /unavailable/)
   await assert.rejects(r.evaluate('Check', { ...options, source: 'agent', look }), /unavailable/)
   assert.equal(frames, 0)
   await assert.rejects(r.evaluate('Check', { ...options, look }), /unavailable/)
   assert.equal(frames, 1)
-  const seq = []
-  const m = new PhoneREPL(null, async (t, s, p) => {
+  const seq: boolean[] = []
+  const m = new PhoneREPL(new Session(), async (_t, _s, p) => {
     seq.push(!!p.image)
-    return [[{ kind: 'look' }], [{ kind: 'observe' }], []][seq.length - 1]
+    return seq.length === 1 ? [{ kind: 'look' }] : seq.length === 2 ? [{ kind: 'observe' }] : []
   })
   await m.evaluate('Check', { ...options, look })
   assert.deepEqual(seq, [false, true, false])
-  assert.throws(() => plannerPayload({ source: 'agent', canLook: true }, '', {}, {}, image))
-  const body = plannerPayload({ source: 'typed', canLook: true }, '', {}, {}, image)
+  assert.throws(() =>
+    plannerPayload(
+      { source: 'agent', canLook: true, instruction: 'fixture' },
+      '',
+      {},
+      new Session().open('fixture'),
+      image,
+    ),
+  )
+  const body = plannerPayload(
+    { source: 'typed', canLook: true, instruction: 'fixture' },
+    '',
+    {},
+    new Session().open('fixture'),
+    image,
+  )
   assert.equal(body.input[1].content[1].type, 'input_image')
   assert.doesNotMatch(body.input[1].content[0].text, /base64/)
 })
 test('no screenshot for secure fields, no sharing after lock, app change or cancellation', async () => {
   let frames = 0
-  const d = {
+  const d = stubDevice({
     size: viewport,
     sid: 'live',
     active: async () => 'demo',
@@ -126,25 +145,25 @@ test('no screenshot for secure fields, no sharing after lock, app change or canc
       return Buffer.from([255, 216, 255, 217])
     },
     tree: async () => ({ children: [{ type: 'SecureTextField', isVisible: true }] }),
-  }
+  })
   await assert.rejects(captureForLook(d, signal), /secure/)
   assert.equal(frames, 0)
-  d.tree = async () => ({ children: [] })
+  d.tree = async () => ({ type: 'Application', children: [] })
   assert.equal((await captureForLook(d, signal)).image, image)
   const abort = new AbortController()
   abort.abort()
   await assert.rejects(captureForLook(d, abort.signal), /abort/i)
   assert.equal(frames, 1)
-  d.cmd = async () => true
+  replaceDeviceMethods(d, { cmd: async () => true })
   await assert.rejects(captureForLook(d, signal), /Unlock/)
-  d.cmd = async () => false
+  replaceDeviceMethods(d, { cmd: async () => false })
   let i = 0
   d.active = async () => String(++i)
   await assert.rejects(captureForLook(d, signal), /changed/)
 })
 test('dictation prefetch queues behind heartbeat, drops superseded tickets and survives cancellation', async () => {
   let reads = 0
-  const d = {
+  const d = stubDevice({
     sid: 'local',
     size: viewport,
     connect: async () => {},
@@ -154,17 +173,19 @@ test('dictation prefetch queues behind heartbeat, drops superseded tickets and s
       reads++
       return { children: fixture.nodes }
     },
-  }
+  })
   const c = new Control(d)
   c.serial(async () => {})
   c.prime(1)
   c.prime(2)
   const second = c.prefetch
+  assert.ok(second)
   await second.reading
   assert.equal(reads, 1)
   assert.equal(second.ticket, 2)
   c.prime(3)
   const third = c.prefetch
+  assert.ok(third)
   c.discardPrefetch()
   assert.equal(await third.reading, undefined)
   assert.equal(reads, 1)
@@ -172,7 +193,7 @@ test('dictation prefetch queues behind heartbeat, drops superseded tickets and s
 test('immediate observe reuses verification, a subsequent tap still checks fresh refs', async () => {
   let reads = 0,
     taps = 0
-  const d = {
+  const d = stubDevice({
     sid: 'test',
     size: viewport,
     connect: async () => {},
@@ -195,13 +216,13 @@ test('immediate observe reuses verification, a subsequent tap still checks fresh
     mobile: async () => {
       taps++
     },
-  }
+  })
   const c = new Control(d)
-  c.repl.model = async (t, s, { progress }) => {
+  c.repl.model = async (_t, _s, { progress }) => {
     if (!progress) return [{ kind: 'tap', label: 'Search' }, { kind: 'observe' }]
-    assert.equal(progress.observation.visible[0].label, 'next')
+    assert.equal(progress.observation!.visible[0].label, 'next')
     assert.equal(reads, 2)
-    return [{ kind: 'tap', label: progress.observation.visible[0].ref }]
+    return [{ kind: 'tap', label: progress.observation!.visible[0].ref }]
   }
   assert.ok((await c.run('Agent.run', { text: 'Tap search then next' }, true)).verified)
   assert.equal(reads, 4)

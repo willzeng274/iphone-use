@@ -1,22 +1,24 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Session } from '../lib/session.ts'
-import { plannerPayload } from '../lib/codex.ts'
-import { observation, PhoneREPL } from '../lib/repl.ts'
+import test from 'node:test'
 import { perform } from '../lib/actions.ts'
+import { plannerPayload } from '../lib/codex.ts'
 import { spring } from '../lib/device.ts'
 import { decodePlan } from '../lib/intent.ts'
+import { observation, PhoneREPL } from '../lib/repl.ts'
+import { Session } from '../lib/session.ts'
 import { iconMove } from '../lib/targets.ts'
+import { stubDevice } from './support/device.ts'
 
 const viewport = { width: 440, height: 956 },
   signal = new AbortController().signal
-const icon = (label, x, y, w = 90) => ({
+const icon = (label: string, x: number, y: number, w = 90) => ({
   type: 'Icon',
   label,
   enabled: true,
   rect: { x: x - w / 2, y: y - 44, width: w, height: 88 },
 })
 const home = {
+  fingerprint: 'home',
   app: spring,
   viewport,
   nodes: [
@@ -42,7 +44,7 @@ test('only show empty grid slots, match a spoken icon without sharing a private 
 })
 test('agent uses an observed icon ref, holds and drags, then checks the new location', async () => {
   let touches = 0
-  const d = {
+  const d = stubDevice({
     size: viewport,
     active: async () => spring,
     tree: async () => ({
@@ -58,21 +60,31 @@ test('agent uses an observed icon ref, holds and drags, then checks the new loca
       assert.deepEqual([p.fromX, p.fromY, p.toX, p.toY], [70, 470, 170, 470])
       touches++
     },
-  }
-  const repl = new PhoneREPL(null, async (_, s, { progress: { observation: o } }) => [
-    {
-      kind: 'moveIcon',
-      from: o.visible.find((n) => n.label === 'Kap').ref,
-      to: o.emptySlots[0].slot,
-    },
-  ])
+  })
+  const repl = new PhoneREPL(new Session(), async (_, _s, { progress }) => {
+    const o = progress?.observation
+    assert.ok(o?.emptySlots)
+    return [
+      {
+        kind: 'moveIcon',
+        from: o.visible.find((n) => n.label === 'Kap')!.ref,
+        to: o.emptySlots[0].slot,
+      },
+    ]
+  })
   await repl.evaluate('Move Kap right', {
     source: 'dictation',
     initial: home,
+    read: () => home,
     phase() {},
     signal,
-    execute: async (a, confirmation, bindings) => {
-      const r = await perform(d, a, { bindings, signal, phase() {} })
+    execute: async (a, _confirmation, bindings) => {
+      const r = await perform(d, a, {
+        bindings,
+        signal,
+        phase() {},
+        approve: () => assert.fail('Unexpected confirmation'),
+      })
       assert.ok(r.verified)
       return r
     },
@@ -83,7 +95,13 @@ test('verified calculator memory stays off disk and out of external prompts and 
   const m = new Session()
   m.open('a')
   const a = { kind: 'tapSequence', expected: ['28×1.13', '31.64'] },
-    result = { app: 'com.apple.calculator', answer: '31.64', verified: true }
+    result = {
+      action: 'tapSequence',
+      detail: '',
+      app: 'com.apple.calculator',
+      answer: '31.64',
+      verified: true,
+    }
   m.remember(a, { ...result, verified: false })
   assert.equal(m.open('a').context.lastAnswer, undefined)
   m.remember(a, result)
@@ -91,9 +109,17 @@ test('verified calculator memory stays off disk and out of external prompts and 
   assert.equal(m.open('a').context.lastAnswer, '31.64')
   assert.doesNotMatch(JSON.stringify(m.state), /31.64|1.13/)
   assert.doesNotMatch(
-    JSON.stringify(plannerPayload({ source: 'agent' }, 'test', {}, m.open('a'))),
+    JSON.stringify(
+      plannerPayload(
+        { source: 'agent', instruction: 'fixture', canLook: false },
+        'test',
+        {},
+        m.open('a'),
+      ),
+    ),
     /31.64/,
   )
+  assert.ok(m.lastAnswer)
   m.lastAnswer.expires = 0
   assert.equal(m.open('a').context.lastAnswer, undefined)
   m.remember(a, result)
@@ -109,20 +135,24 @@ test('writeNote supports new lines exclusively in a focused Notes text view', as
   let app = 'com.apple.MobileSMS',
     field = 'XCUIElementTypeTextView',
     count = 0
-  const d = {
+  const d = stubDevice({
     active: async () => app,
     tree: async () => ({
-      children: [{ isVisible: true, type: 'Keyboard', rect: { width: 10, height: 10 } }],
+      children: [
+        { isVisible: true, type: 'Keyboard', rect: { x: 0, y: 0, width: 10, height: 10 } },
+      ],
     }),
     cmd: async (path, p) => {
       if (path === '/element/active') return { 'element-6066-11e4-a52e-4f735466cecf': 'A1' }
       if (path.endsWith('/name')) return field
       if (path.endsWith('/attribute/value')) return '31.64' + text
-      assert.equal(p.text, text)
+      assert.equal(p?.text, text)
       count++
     },
-  }
-  const run = () => perform(d, draft, { signal, phase() {} })
+  })
+  assert.equal(draft.kind, 'writeNote')
+  const run = () =>
+    perform(d, draft, { signal, phase() {}, approve: () => assert.fail('Unexpected confirmation') })
   await assert.rejects(run(), /Open a note/)
   app = 'com.apple.mobilenotes'
   field = 'XCUIElementTypeSearchField'
@@ -133,9 +163,9 @@ test('writeNote supports new lines exclusively in a focused Notes text view', as
 })
 test('geometry reads only use unlocked, unobstructed Home grids and discard off-screen icons', async () => {
   const { observe } = await import('../lib/actions.ts')
-  const queries = []
+  const queries: boolean[] = []
   let overlay = false
-  const d = {
+  const d = stubDevice({
     size: viewport,
     active: async () => spring,
     tree: async (visible) => {
@@ -162,7 +192,7 @@ test('geometry reads only use unlocked, unobstructed Home grids and discard off-
         ],
       }
     },
-  }
+  })
   const grid = await observe(d, false, true)
   assert.equal(grid.nodes.filter((n) => n.type === 'Icon').length, 4)
   assert.deepEqual(queries, [false])
