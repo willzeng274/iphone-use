@@ -35,7 +35,7 @@ Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriver
 
 Run `npm run codex` once, open **iphone-use** and start a new Codex chat. Try “On my iPhone, open Clock and show the stopwatch.”
 
-Codex controls the phone directly through [MCP](skills/iphone-use/SKILL.md). Use `iphone_observe` for controls, `iphone_tap` with a returned ref, or `iphone_batch` for ordered steps. Check the result before continuing. Safari DOM reads require **Settings → Apps → Safari → Advanced → Web Inspector**.
+Codex controls the phone directly through [MCP](skills/iphone-use/SKILL.md). Inspect controls with `iphone_observe`. Use `iphone_batch` for one action or up to 16 ordered steps. Check the result before continuing. Safari DOM reads require **Settings → Apps → Safari → Advanced → Web Inspector**.
 
 Other agents can use the [typed client](examples/client.ts).
 

@@ -7,11 +7,9 @@ description: Operate the user's USB-connected iPhone from a Mac through iphone-u
 
 Use the direct MCP tools. You plan and verify each operation. Open iphone-use on the Mac and check `iphone_status` first. Stop with `iphone_stop`.
 
-- Locate apps with `iphone_apps` and a narrow query. Use `iphone_launch`, `iphone_home`, `iphone_switcher` and `iphone_close` for navigation.
-- Use `iphone_observe` for visible controls. Filter by query, types or screen half. Request values only when needed. Follow nextOffset to page. Bounds use [x, y, width, height] in points. A ref identifies a specific visible control. Reobserve after navigation, rotation or a stale-ref error.
-- Use `iphone_tap` with ref, label or coordinates. Use `iphone_type` for a focused field. Use `iphone_wait` with condition `tap` for one delayed tap, `visible` or `gone` for polling. Use `iphone_find` to scroll in search of an item.
-- Use `iphone_scroll`, `iphone_gesture`, `iphone_drag`, `iphone_move_icon` or `iphone_touch` for a timed one- or two-finger path. A path like `[[{"x":100,"y":500},{"x":100,"y":150}]]` swipes up.
-- For a known sequence use `iphone_batch` with `steps` like `[{"kind":"launch","app":"Clock"},{"kind":"wait","condition":"tap","label":"Stopwatch"}]`. Each kind is an action tool suffix. Use `iphone_keys` for a group of observed keypad Key refs. Set `after:true` to inspect the result in the same call. A screen change alone cannot establish task success. Check the actual goal and never replay a partial batch.
+- Search installed apps with `iphone_apps`. Use `iphone_observe` for visible controls. Filter by query, types or region. Follow nextOffset to page. Request values only when needed.
+- Send one or more actions to `iphone_batch`. For example, use `{"steps":[{"kind":"launch","app":"Clock"},{"kind":"wait","condition":"tap","label":"Stopwatch"}],"after":true}`. Inspect the returned screen. Never replay a partial batch.
+- For a single tap use `{"steps":[{"kind":"tap","ref":"<observed ref>"}]}`. Reobserve after navigation, rotation or a stale reference. Bounds use [x, y, width, height] in points. Use `keys` for a sequence of observed keypad refs and `touch` for custom finger paths.
 - Request `iphone_screenshot` only when visual detail matters. The image may include personal content. Scale image pixels to the reported point dimensions. Use `iphone_safari` with the exact origin for visible-tab DOM inspection, then use native actions.
 - Without MCP, import `call` from `scripts/client.ts`. Use `Accessibility.observe` and `Input.batch` as defined in `scripts/protocol.ts`. Keep screen contents and tokens out of logs. Let the Mac handle confirmation.
 

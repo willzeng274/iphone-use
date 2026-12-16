@@ -38,31 +38,16 @@ test('MCP advertises direct tools only, no delegation, confirmation or arbitrary
   const names = list.result.tools.map((t) => t.name)
   assert.deepEqual(
     names,
-    [
-      'status',
-      'apps',
-      'observe',
-      'screenshot',
-      'safari',
-      'touch',
-      'launch',
-      'close',
-      'home',
-      'switcher',
-      'tap',
-      'type',
-      'scroll',
-      'gesture',
-      'drag',
-      'move_icon',
-      'find',
-      'wait',
-      'keys',
-      'batch',
-      'stop',
-    ].map((s) => 'iphone_' + s),
+    ['status', 'apps', 'observe', 'screenshot', 'safari', 'batch', 'stop'].map(
+      (s) => 'iphone_' + s,
+    ),
   )
-  for (const name of ['iphone_run', 'Control.confirm', 'Agent.run', 'constructor']) {
+  // Measure serialized discovery metadata without a dependency on a particular tokenizer.
+  assert.ok(
+    Buffer.byteLength(JSON.stringify(list.result.tools)) <= 6000,
+    'Check the MCP schema budget',
+  )
+  for (const name of ['iphone_tap', 'iphone_run', 'Control.confirm', 'Agent.run', 'constructor']) {
     const denied = await invoke(name)
     assert.ok(denied && 'error' in denied)
     assert.equal(denied.error.code, -32602)
@@ -106,10 +91,14 @@ test('every action goes through a single ordered request with native arguments',
   ] as const
   for (const [name, args, expected] of examples) {
     const sent: unknown[] = []
-    const r = await tool('iphone_' + name, { ...args, after: true }, async (...request) => {
-      sent.push(request)
-      return { verified: true, results: [] }
-    })
+    const r = await tool(
+      'iphone_batch',
+      { steps: [{ kind: name, ...args }], after: true },
+      async (...request) => {
+        sent.push(request)
+        return { verified: true, results: [] }
+      },
+    )
     assert.deepEqual(sent, [['Input.batch', { steps: [expected], after: true }]])
     assert.equal(r.isError, false)
   }
@@ -131,12 +120,17 @@ test('malformed calls never reach the phone, even late in a batch', async () => 
     ['safari', { mode: 'snapshot', origin: 'https://example.org/path' }],
     ['observe', { limit: 99 }],
     ['screenshot', { allow: true }],
-    ['type', null],
+    ['batch', null],
     ['type', JSON.parse('{"__proto__":{},"text":"test"}')],
   ] as const) {
-    const response = await tool('iphone_' + name, args, async () => {
-      sent++
-    })
+    const single = !['batch', 'safari', 'observe', 'screenshot'].includes(name)
+    const response = await tool(
+      single ? 'iphone_batch' : 'iphone_' + name,
+      single ? { steps: [{ kind: name, ...args }] } : args,
+      async () => {
+        sent++
+      },
+    )
     assert.equal(response.isError, true)
   }
   assert.equal(sent, 0)
@@ -146,9 +140,13 @@ test('status and failure output omit private fields, image uses MCP image conten
     connection: 'Connected',
     transcript: 'private',
   }))
-  const failure = await tool('iphone_type', { text: 'private' }, async () => {
-    throw Error('private')
-  })
+  const failure = await tool(
+    'iphone_batch',
+    { steps: [{ kind: 'type', text: 'private' }] },
+    async () => {
+      throw Error('private')
+    },
+  )
   assert.equal(failure.isError, true)
   assert.doesNotMatch(JSON.stringify([status, failure]), /private/)
   const image = await tool('iphone_screenshot', {}, async () => ({
