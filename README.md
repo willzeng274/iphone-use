@@ -1,11 +1,13 @@
 # iphone-use
 
-Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriverAgent with a different name and icon.
+Control a USB-connected iPhone or iPad from your Mac or a coding agent. iPad support is experimental and hasn't been tested on a physical iPad.
 
 <details>
 <summary>Set up Xcode, WebDriverAgent and the Mac app</summary>
 
-1. Open Xcode. Connect your iPhone over USB, tap **Trust**, and enable **Settings → Privacy & Security → Developer Mode**. Restart the phone and unlock it.
+Kap is WebDriverAgent with a different name and icon.
+
+1. Open Xcode. Connect your iPhone or iPad over USB, tap **Trust**, and enable **Settings → Privacy & Security → Developer Mode**. Restart and unlock the device.
 2. Use Node 24.12 or later. Run these commands from this directory and sign in to Codex with your personal account.
 
    ```sh
@@ -18,8 +20,8 @@ Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriver
    appium driver run xcuitest open-wda
    ```
 
-3. In Xcode select **WebDriverAgent → WebDriverAgentRunner → Signing & Capabilities**. Enable automatic signing, choose your team and set a unique bundle ID. Select the **WebDriverAgentRunner** scheme and your iPhone, then **Product → Build For → Testing**.
-4. With only this iPhone connected, run
+3. In Xcode select **WebDriverAgent → WebDriverAgentRunner → Signing & Capabilities**. Enable automatic signing, choose your team and set a unique bundle ID. Select the **WebDriverAgentRunner** scheme and your device, then **Product → Build For → Testing**.
+4. With only that device connected over USB, run
 
    ```sh
    ./scripts/kap.sh --install
@@ -33,9 +35,9 @@ Control a USB-connected iPhone from your Mac or a coding agent. Kap is WebDriver
 
 ## Agent usage
 
-Run `npm run codex` once, open **iphone-use** and start a new Codex chat. Try “On my iPhone, open Clock and show the stopwatch.”
+Run `npm run codex` once, open **iphone-use** and start a new Codex chat. Try “Use iphone-use to open Clock and show the stopwatch.”
 
-Codex controls the phone directly through [MCP](skills/iphone-use/SKILL.md). Inspect controls with `iphone_observe`. Use `iphone_batch` for one action or up to 16 ordered steps. Check the result before continuing. Safari DOM reads require **Settings → Apps → Safari → Advanced → Web Inspector**.
+Codex controls the device directly through [MCP](skills/iphone-use/SKILL.md). Inspect controls with `iphone_observe`. Use `iphone_batch` for one action or up to 16 ordered steps. Check the result before continuing. Safari DOM reads require **Settings → Apps → Safari → Advanced → Web Inspector**.
 
 Other agents can use the [typed client](examples/client.ts).
 
